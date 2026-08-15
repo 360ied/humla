@@ -17,3 +17,7 @@
 
 ### 4. Separate Generated Code & Formatting
 - Keep automated code generation (e.g. `protoc` outputs) in separate commits from manual code edits when feasible, or couple them directly with the schema change that triggered the generation.
+
+### 5. Never Rewrite Git History
+- Never rewrite, squash, or mutate existing git history (no rebasing, squashing existing commits, or force-pushing).
+- All changes, bug fixes, and improvements must be introduced as new, forward-only atomic commits on top of the current branch.

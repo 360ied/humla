@@ -402,6 +402,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
 
     @Override
     public void messageVoiceData(byte[] data, HumlaUDPMessageType messageType) {
+        Log.i("MUM_AUDIO", "IN messageVoiceData: bytes=" + (data != null ? data.length : 0) + ", type=" + messageType);
         synchronized (mOutput) {
             mOutput.queueVoiceData(data, messageType);
         }
@@ -413,6 +414,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         talking &= !mMuted;
 
         if (mTalking ^ talking) {
+            Log.i("MUM_AUDIO", "Talking state changed: " + talking + " (mMuted=" + mMuted + ")");
             mEncodeListener.onTalkingStateChanged(talking);
             if (mHalfDuplex) {
                 mAudioManager.setStreamMute(getAudioStream(), talking);
@@ -453,7 +455,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
                         mEncoder.encode(frame, frameSize);
                         mFrameCounter++;
                     } catch (NativeAudioException e) {
-                        e.printStackTrace();
+                        Log.e("MUM_AUDIO", "Encode exception", e);
                     }
                 }
             }
@@ -501,6 +503,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         ds.rewind();
 
         byte[] packet = ds.dataBlock(length);
+        Log.i("MUM_AUDIO", "OUT sendEncodedAudio: len=" + length + ", codec=" + mCodec + ", target=" + mTargetId + ", first16=" + java.util.Arrays.toString(java.util.Arrays.copyOf(packet, Math.min(16, length))));
         mEncodeListener.onAudioEncoded(packet, length);
     }
 

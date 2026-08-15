@@ -301,6 +301,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                         ByteBuffer data = mFrames.poll();
 
                         decodedSamples = mDecoder.decodeFloat(data, data.capacity(), mOut, mAudioBufferSize);
+                        Log.i("MUM_AUDIO", "Opus decoded: bytes=" + data.capacity() + ", decodedSamples=" + decodedSamples + ", first4=[" + mOut[0] + ", " + mOut[1] + ", " + mOut[2] + ", " + mOut[3] + "]");
 
                         if(mFrames.isEmpty())
                             synchronized (mJitterLock) {

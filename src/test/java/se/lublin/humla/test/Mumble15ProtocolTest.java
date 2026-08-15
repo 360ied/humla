@@ -255,4 +255,14 @@ public class Mumble15ProtocolTest extends TestCase {
         assertEquals(0x9000, (int) ((versionV2 >> 32) & 0xFFFF));
         assertEquals(0xA000, (int) ((versionV2 >> 16) & 0xFFFF));
     }
+
+    public void testServerSrvFallbackAndIpResolution() {
+        se.lublin.humla.model.Server ipServer = new se.lublin.humla.model.Server(1, "Test", "127.0.0.1", 0, "User", "Pass");
+        assertEquals("127.0.0.1", ipServer.getSrvHost());
+        assertEquals(Constants.DEFAULT_PORT, ipServer.getSrvPort());
+
+        se.lublin.humla.model.Server explicitPortServer = new se.lublin.humla.model.Server(2, "Test2", "mumble.example.com", 64738, "User", "Pass");
+        assertEquals("mumble.example.com", explicitPortServer.getSrvHost());
+        assertEquals(64738, explicitPortServer.getSrvPort());
+    }
 }

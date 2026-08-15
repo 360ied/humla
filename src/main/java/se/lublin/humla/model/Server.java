@@ -17,6 +17,7 @@
 
 package se.lublin.humla.model;
 
+import android.os.Looper;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Log;
@@ -84,6 +85,8 @@ public class Server implements Parcelable {
         parcel.writeInt(mPort);
         parcel.writeString(mUsername);
         parcel.writeString(mPassword);
+        parcel.writeString(mResolvedHost);
+        parcel.writeInt(mResolvedPort);
     }
 
     private void readFromParcel(Parcel in) {
@@ -93,7 +96,8 @@ public class Server implements Parcelable {
         mPort = in.readInt();
         mUsername = in.readString();
         mPassword = in.readString();
-        mResolvedHost = null;
+        mResolvedHost = in.readString();
+        mResolvedPort = in.readInt();
     }
 
     @Override
@@ -193,39 +197,46 @@ public class Server implements Parcelable {
         // set to our fallback values in case of no SRV or resolve fail
         final AtomicReference<String> srvHost = new AtomicReference<>(mHost);
         final AtomicInteger srvPort = new AtomicInteger(Constants.DEFAULT_PORT);
-        try {
-            Thread t = new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        final String lookup = "_mumble._tcp." + srvHost.get();
-                        SrvResolverResult res = ResolverApi.INSTANCE.resolveSrv(lookup);
-                        if (!res.wasSuccessful()) {
-                            Log.d(TAG, "resolveSrv " + lookup + ": " + res.getResponseCode());
-                            return;
-                        }
-                        Set<SRV> answers = res.getAnswersOrEmptySet();
-                        if (answers.isEmpty()) {
-                            Log.d(TAG, "resolveSrv " + lookup + ": empty answer");
-                            return;
-                        }
-                        List<SRV> srvs = SrvUtil.sortSrvRecords(answers);
-                        for (SRV srv : srvs) {
-                            Log.d(TAG, "resolved " + lookup + " SRV: " + srv.toString());
-                            srvHost.set(srv.target.toString());
-                            srvPort.set(srv.port);
-                            // TODO SRV just picking the first record.
-                            return;
-                        }
-                    } catch (IOException | IllegalArgumentException e) {
-                        // java.net.IDN.toASCII down in resolveSrv() happens to throw IAE
-                        // https://github.com/MiniDNS/minidns/issues/104
-                        Log.d(TAG, "exception in srvResolve: " + e);
+
+        Runnable resolveRunnable = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final String lookup = "_mumble._tcp." + srvHost.get();
+                    SrvResolverResult res = ResolverApi.INSTANCE.resolveSrv(lookup);
+                    if (!res.wasSuccessful()) {
+                        Log.d(TAG, "resolveSrv " + lookup + ": " + res.getResponseCode());
+                        return;
                     }
+                    Set<SRV> answers = res.getAnswersOrEmptySet();
+                    if (answers.isEmpty()) {
+                        Log.d(TAG, "resolveSrv " + lookup + ": empty answer");
+                        return;
+                    }
+                    List<SRV> srvs = SrvUtil.sortSrvRecords(answers);
+                    for (SRV srv : srvs) {
+                        Log.d(TAG, "resolved " + lookup + " SRV: " + srv.toString());
+                        srvHost.set(srv.target.toString());
+                        srvPort.set(srv.port);
+                        // TODO SRV just picking the first record.
+                        return;
+                    }
+                } catch (IOException | IllegalArgumentException e) {
+                    // java.net.IDN.toASCII down in resolveSrv() happens to throw IAE
+                    // https://github.com/MiniDNS/minidns/issues/104
+                    Log.d(TAG, "exception in srvResolve: " + e);
                 }
-            });
-            t.start();
-            t.join();
+            }
+        };
+
+        try {
+            if (Looper.myLooper() != Looper.getMainLooper()) {
+                resolveRunnable.run();
+            } else {
+                Thread t = new Thread(resolveRunnable);
+                t.start();
+                t.join(1000);
+            }
         }
         catch (Exception e) {
             Log.d(TAG, "resolveSRV() " + e);

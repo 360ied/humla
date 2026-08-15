@@ -9,6 +9,7 @@ public class ServerSettings implements IServerSettings{
     private int mMaxBandwidth;
     private int mMaxUsers;
     private String mWelcomeText;
+    private boolean mRecordingAllowed = true;
 
     public ServerSettings(Mumble.ServerConfig msg){
         mAllowHtml = msg.getAllowHtml();
@@ -17,6 +18,9 @@ public class ServerSettings implements IServerSettings{
         mMaxBandwidth = msg.getMaxBandwidth();
         mMaxUsers = msg.getMaxUsers();
         mWelcomeText = msg.getWelcomeText();
+        if (msg.hasRecordingAllowed()) {
+            mRecordingAllowed = msg.getRecordingAllowed();
+        }
     }
 
     @Override
@@ -47,5 +51,10 @@ public class ServerSettings implements IServerSettings{
     @Override
     public String getWelcomeText() {
         return mWelcomeText;
+    }
+
+    @Override
+    public boolean isRecordingAllowed() {
+        return mRecordingAllowed;
     }
 }

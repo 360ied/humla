@@ -12,4 +12,6 @@ public interface IServerSettings {
     int getMaxUsers();
 
     String getWelcomeText();
+
+    boolean isRecordingAllowed();
 }

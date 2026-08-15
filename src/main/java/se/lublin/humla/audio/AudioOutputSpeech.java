@@ -128,17 +128,17 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
                 int samples = 0;
                 if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
-                    long header = pb.readLong();
-                    int size = (int) (header & ((1 << 13) - 1));
+                    if (pb.left() > 0) {
+                        long header = pb.readLong();
+                        int size = (int) (header & ((1 << 13) - 1));
 
-                    if (size > 0) {
-                        byte[] data = pb.dataBlock(size);
-                        if (data.length != size) return;
-
-                        int frames = Opus.opus_packet_get_nb_frames(data, size);
-                        samples = frames * Opus.opus_packet_get_samples_per_frame(data, AudioHandler.SAMPLE_RATE);
-                    } else {
-                        return;
+                        if (size > 0 && size <= pb.left()) {
+                            byte[] data = pb.dataBlock(size);
+                            int frames = Opus.opus_packet_get_nb_frames(data, size);
+                            samples = frames * Opus.opus_packet_get_samples_per_frame(data, AudioHandler.SAMPLE_RATE);
+                        } else {
+                            samples = AudioHandler.FRAME_SIZE * 2;
+                        }
                     }
                 } else {
                     try {
@@ -155,6 +155,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                 pb.rewind();
 
                 int size = pb.left();
+                if (size <= 0) return;
                 ByteBuffer directBuffer = ByteBuffer.allocateDirect(size);
                 directBuffer.put(pb.bufferBlock(size));
                 directBuffer.rewind();
@@ -163,8 +164,8 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                     mJitterBuffer.put(packet);
                 }
                 Log.i("MUM_AUDIO", "addFrameToBuffer session=" + mUser.getSession() + ", codec=" + mCodec + ", seq=" + seq + ", relSeq=" + relativeSeq + ", samples=" + samples);
-            } catch (BufferOverflowException e) {
-                e.printStackTrace();
+            } catch (Exception e) {
+                Log.e("MUM_AUDIO", "Exception in addFrameToBuffer", e);
             }
         }
     }
@@ -237,12 +238,16 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                         mHasTerminator = false;
                         try {
                             if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
-                                long header = pb.readLong();
-                                int size = (int) (header & ((1 << 13) - 1));
-                                mHasTerminator = (header & (1 << 13)) > 0;
+                                if (pb.left() > 0) {
+                                    long header = pb.readLong();
+                                    int size = (int) (header & ((1 << 13) - 1));
+                                    mHasTerminator = (header & (1 << 13)) > 0;
 
-                                ByteBuffer audioData = pb.bufferBlock(size);
-                                mFrames.add(audioData);
+                                    if (size > 0 && size <= pb.left()) {
+                                        ByteBuffer audioData = pb.bufferBlock(size);
+                                        mFrames.add(audioData);
+                                    }
+                                }
                             } else {
                                 int header;
                                 do {

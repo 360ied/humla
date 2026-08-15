@@ -34,6 +34,7 @@ public final class Channel implements IChannel, Comparable<Channel> {
     private byte[] mDescriptionHash;
     private List<Channel> mSubchannels;
     private List<User> mUsers;
+    private List<User> mListeners;
     private List<Channel> mLinks;
     private int mPermissions;
     private boolean mIsEnterRestricted;
@@ -42,6 +43,7 @@ public final class Channel implements IChannel, Comparable<Channel> {
     public Channel() {
         mSubchannels = new ArrayList<Channel>();
         mUsers = new ArrayList<User>();
+        mListeners = new ArrayList<User>();
         mLinks = new ArrayList<Channel>();
     }
 
@@ -78,6 +80,33 @@ public final class Channel implements IChannel, Comparable<Channel> {
     @Override
     public List<User> getUsers() {
         return Collections.unmodifiableList(mUsers);
+    }
+
+    public void addListener(User user) {
+        if (user == null || mListeners.contains(user)) {
+            return;
+        }
+        for (int i = 0; i < mListeners.size(); i++) {
+            User u = mListeners.get(i);
+            if (user.compareTo(u) <= 0) {
+                mListeners.add(i, user);
+                return;
+            }
+        }
+        mListeners.add(user);
+    }
+
+    public void removeListener(User user) {
+        mListeners.remove(user);
+    }
+
+    public void clearListeners() {
+        mListeners.clear();
+    }
+
+    @Override
+    public List<User> getListeners() {
+        return Collections.unmodifiableList(mListeners);
     }
 
     @Override

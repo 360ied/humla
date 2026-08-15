@@ -22,6 +22,8 @@ import java.util.List;
 public interface IChannel {
     List<? extends IUser> getUsers();
 
+    List<? extends IUser> getListeners();
+
     int getId();
 
     int getPosition();

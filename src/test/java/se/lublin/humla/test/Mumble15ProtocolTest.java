@@ -353,4 +353,111 @@ public class Mumble15ProtocolTest extends TestCase {
         // Parent of ch1 should NOT be ch2 (cycle prevented)
         assertFalse(ch1.getParent() == ch2);
     }
+
+    public void testChannelListenerTracking() {
+        Channel channel = new Channel(10, false);
+        assertEquals(0, channel.getListeners().size());
+
+        User u1 = new User(1, "Alice");
+        User u2 = new User(2, "Bob");
+
+        channel.addListener(u1);
+        assertEquals(1, channel.getListeners().size());
+        assertTrue(channel.getListeners().contains(u1));
+
+        // Duplicate addition should be ignored
+        channel.addListener(u1);
+        assertEquals(1, channel.getListeners().size());
+
+        // Null user should be ignored
+        channel.addListener(null);
+        assertEquals(1, channel.getListeners().size());
+
+        channel.addListener(u2);
+        assertEquals(2, channel.getListeners().size());
+        assertTrue(channel.getListeners().contains(u2));
+
+        channel.removeListener(u1);
+        assertEquals(1, channel.getListeners().size());
+        assertFalse(channel.getListeners().contains(u1));
+        assertTrue(channel.getListeners().contains(u2));
+
+        channel.clearListeners();
+        assertEquals(0, channel.getListeners().size());
+    }
+
+    public void testModelHandlerChannelListenersLifecycle() {
+        se.lublin.humla.util.IHumlaObserver observer = new se.lublin.humla.util.HumlaObserver();
+        se.lublin.humla.protocol.ModelHandler handler = new se.lublin.humla.protocol.ModelHandler(null, observer, null, null, null);
+
+        // Create Channel 10
+        Mumble.ChannelState.Builder cs = Mumble.ChannelState.newBuilder();
+        cs.setChannelId(10);
+        cs.setName("Channel10");
+        handler.messageChannelState(cs.build());
+
+        Channel channel = handler.getChannel(10);
+        assertNotNull(channel);
+        assertEquals(0, channel.getListeners().size());
+
+        // User 1 connects and listens to Channel 10
+        Mumble.UserState.Builder us1 = Mumble.UserState.newBuilder();
+        us1.setSession(1);
+        us1.setName("Alice");
+        us1.addListeningChannelAdd(10);
+        handler.messageUserState(us1.build());
+
+        assertEquals(1, channel.getListeners().size());
+        assertEquals("Alice", channel.getListeners().get(0).getName());
+
+        // User 2 connects and listens to Channel 10
+        Mumble.UserState.Builder us2 = Mumble.UserState.newBuilder();
+        us2.setSession(2);
+        us2.setName("Bob");
+        us2.addListeningChannelAdd(10);
+        handler.messageUserState(us2.build());
+
+        assertEquals(2, channel.getListeners().size());
+
+        // User 1 removes listening to Channel 10
+        Mumble.UserState.Builder us1Remove = Mumble.UserState.newBuilder();
+        us1Remove.setSession(1);
+        us1Remove.addListeningChannelRemove(10);
+        handler.messageUserState(us1Remove.build());
+
+        assertEquals(1, channel.getListeners().size());
+        assertEquals("Bob", channel.getListeners().get(0).getName());
+
+        // User 2 disconnects
+        Mumble.UserRemove.Builder ur = Mumble.UserRemove.newBuilder();
+        ur.setSession(2);
+        ur.setActor(2);
+        handler.messageUserRemove(ur.build());
+
+        assertEquals(0, channel.getListeners().size());
+        assertNull(handler.getUser(2));
+    }
+
+    public void testModelHandlerNewChannelSyncsExistingListeners() {
+        se.lublin.humla.util.IHumlaObserver observer = new se.lublin.humla.util.HumlaObserver();
+        se.lublin.humla.protocol.ModelHandler handler = new se.lublin.humla.protocol.ModelHandler(null, observer, null, null, null);
+
+        // User 1 connects and starts listening to channel 20 before Channel 20 state is received
+        Mumble.UserState.Builder us = Mumble.UserState.newBuilder();
+        us.setSession(1);
+        us.setName("Alice");
+        us.addListeningChannelAdd(20);
+        handler.messageUserState(us.build());
+
+        // Channel 20 state arrives later
+        Mumble.ChannelState.Builder cs = Mumble.ChannelState.newBuilder();
+        cs.setChannelId(20);
+        cs.setName("Channel20");
+        handler.messageChannelState(cs.build());
+
+        Channel channel20 = handler.getChannel(20);
+        assertNotNull(channel20);
+        assertEquals(1, channel20.getListeners().size());
+        assertEquals("Alice", channel20.getListeners().get(0).getName());
+    }
 }

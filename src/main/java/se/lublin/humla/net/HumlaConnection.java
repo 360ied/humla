@@ -540,10 +540,20 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
         try {
             KeyStore keyStore = null;
             if(mCertificate != null) {
-                keyStore = KeyStore.getInstance("PKCS12", new BouncyCastleProvider());
-                ByteArrayInputStream inputStream = new ByteArrayInputStream(mCertificate);
-                keyStore.load(inputStream, mCertificatePassword != null ?
-                        mCertificatePassword.toCharArray() : new char[0]);
+                char[] password = mCertificatePassword != null ?
+                        mCertificatePassword.toCharArray() : new char[0];
+                boolean loaded = false;
+                try {
+                    keyStore = KeyStore.getInstance("PKCS12", new BouncyCastleProvider());
+                    keyStore.load(new ByteArrayInputStream(mCertificate), password);
+                    loaded = true;
+                } catch (Exception e) {
+                    Log.d(TAG, "Failed to load cert with BouncyCastleProvider, trying default: " + e);
+                }
+                if (!loaded) {
+                    keyStore = KeyStore.getInstance("PKCS12");
+                    keyStore.load(new ByteArrayInputStream(mCertificate), password);
+                }
             }
 
             return new HumlaSSLSocketFactory(keyStore, mCertificatePassword, mTrustStorePath,

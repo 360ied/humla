@@ -265,4 +265,17 @@ public class Mumble15ProtocolTest extends TestCase {
         assertEquals("mumble.example.com", explicitPortServer.getSrvHost());
         assertEquals(64738, explicitPortServer.getSrvPort());
     }
+
+    public void testCertificateGenerationAndKeyStoreLoading() throws Exception {
+        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+        java.security.cert.X509Certificate cert = se.lublin.humla.net.HumlaCertificateGenerator.generateCertificate(baos);
+        assertNotNull(cert);
+        assertTrue(baos.size() > 0);
+
+        java.security.KeyStore ks = java.security.KeyStore.getInstance("PKCS12", new org.spongycastle.jce.provider.BouncyCastleProvider());
+        ks.load(new java.io.ByteArrayInputStream(baos.toByteArray()), "".toCharArray());
+        assertTrue(ks.containsAlias("Humla Key"));
+        assertTrue(ks.isKeyEntry("Humla Key"));
+        assertNotNull(ks.getKey("Humla Key", "".toCharArray()));
+    }
 }

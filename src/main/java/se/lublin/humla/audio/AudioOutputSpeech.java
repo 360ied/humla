@@ -60,6 +60,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
     // State-specific
     private int mStartSeq = -1;
     private int mLastSeq = -1;
+    private int mCurrentTimestamp = 0;
     private float[] mBuffer;
     private float[] mOut;
     private float[] mFadeOut;
@@ -118,13 +119,13 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
         synchronized (mJitterLock) {
             try {
-                if (mStartSeq == -1 || seq > mLastSeq + 50 || seq < mLastSeq - 100 || mMissCount > 5) {
+                if (mStartSeq == -1 || seq < mLastSeq) {
                     mStartSeq = seq;
                     mJitterBuffer.reset();
                     mMissCount = 0;
+                    mCurrentTimestamp = 0;
                 }
                 mLastSeq = seq;
-                int relativeSeq = seq - mStartSeq;
 
                 int samples = 0;
                 if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
@@ -159,11 +160,12 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                 ByteBuffer directBuffer = ByteBuffer.allocateDirect(size);
                 directBuffer.put(pb.bufferBlock(size));
                 directBuffer.rewind();
-                Speex.JitterBufferPacket packet = new Speex.JitterBufferPacket(directBuffer, size, AudioHandler.FRAME_SIZE * relativeSeq, samples, 0, flags);
+                Speex.JitterBufferPacket packet = new Speex.JitterBufferPacket(directBuffer, size, mCurrentTimestamp, samples, 0, flags);
+                mCurrentTimestamp += samples;
                 synchronized (mJitterLock) {
                     mJitterBuffer.put(packet);
                 }
-                Log.i("MUM_AUDIO", "addFrameToBuffer session=" + mUser.getSession() + ", codec=" + mCodec + ", seq=" + seq + ", relSeq=" + relativeSeq + ", samples=" + samples);
+                Log.i("MUM_AUDIO", "addFrameToBuffer session=" + mUser.getSession() + ", codec=" + mCodec + ", seq=" + seq + ", ts=" + (mCurrentTimestamp - samples) + ", samples=" + samples);
             } catch (Exception e) {
                 Log.e("MUM_AUDIO", "Exception in addFrameToBuffer", e);
             }

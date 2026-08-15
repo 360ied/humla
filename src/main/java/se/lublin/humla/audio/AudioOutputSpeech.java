@@ -129,19 +129,16 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
                 int samples = 0;
                 if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
-                    while (pb.left() > 0) {
+                    if (pb.left() > 0) {
                         long header = pb.readLong();
                         int size = (int) (header & ((1 << 13) - 1));
-                        boolean term = (header & (1 << 13)) > 0;
 
                         if (size > 0 && size <= pb.left()) {
                             byte[] data = pb.dataBlock(size);
                             int frames = Opus.opus_packet_get_nb_frames(data, size);
-                            samples += frames * Opus.opus_packet_get_samples_per_frame(data, AudioHandler.SAMPLE_RATE);
-                        } else {
-                            break;
+                            int samplesPerFrame = Opus.opus_packet_get_samples_per_frame(data, AudioHandler.SAMPLE_RATE);
+                            samples = frames * samplesPerFrame;
                         }
-                        if (term) break;
                     }
                     if (samples == 0) samples = AudioHandler.FRAME_SIZE * 2;
                 } else {
@@ -248,7 +245,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                         mHasTerminator = false;
                         try {
                             if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
-                                while (pb.left() > 0) {
+                                if (pb.left() > 0) {
                                     long header = pb.readLong();
                                     int size = (int) (header & ((1 << 13) - 1));
                                     mHasTerminator = (header & (1 << 13)) > 0;
@@ -256,10 +253,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                                     if (size > 0 && size <= pb.left()) {
                                         ByteBuffer audioData = pb.bufferBlock(size);
                                         mFrames.add(audioData);
-                                    } else {
-                                        break;
                                     }
-                                    if (mHasTerminator) break;
                                 }
                             } else {
                                 int header;

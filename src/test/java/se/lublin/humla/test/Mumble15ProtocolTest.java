@@ -135,7 +135,10 @@ public class Mumble15ProtocolTest extends TestCase {
     public void testChannelCompareToWithNullNames() {
         Channel c1 = new Channel(1, false);
         Channel c2 = new Channel(2, false);
-        assertEquals(0, c1.compareTo(c2));
+        Channel c1Copy = new Channel(1, false);
+        assertEquals(0, c1.compareTo(c1Copy));
+        assertTrue(c1.compareTo(c2) < 0);
+        assertTrue(c2.compareTo(c1) > 0);
 
         c1.setName("Alpha");
         assertTrue(c1.compareTo(c2) > 0);
@@ -148,7 +151,10 @@ public class Mumble15ProtocolTest extends TestCase {
     public void testUserCompareToWithNullNames() {
         User u1 = new User(1, null);
         User u2 = new User(2, null);
-        assertEquals(0, u1.compareTo(u2));
+        User u1Copy = new User(1, null);
+        assertEquals(0, u1.compareTo(u1Copy));
+        assertTrue(u1.compareTo(u2) < 0);
+        assertTrue(u2.compareTo(u1) > 0);
 
         User u3 = new User(3, "Alice");
         assertTrue(u3.compareTo(u1) > 0);
@@ -277,5 +283,74 @@ public class Mumble15ProtocolTest extends TestCase {
         assertTrue(ks.containsAlias("Humla Key"));
         assertTrue(ks.isKeyEntry("Humla Key"));
         assertNotNull(ks.getKey("Humla Key", "".toCharArray()));
+    }
+
+    public void testUserCompareToConsistencyWithEquals() {
+        User u1 = new User(1, "Alice");
+        User u2 = new User(2, "Alice");
+        User u1Copy = new User(1, "Alice");
+
+        assertEquals(0, u1.compareTo(u1Copy));
+        assertEquals(u1, u1Copy);
+
+        assertTrue(u1.compareTo(u2) < 0);
+        assertTrue(u2.compareTo(u1) > 0);
+        assertFalse(u1.equals(u2));
+    }
+
+    public void testChannelCompareToConsistencyWithEquals() {
+        Channel c1 = new Channel(1, false);
+        c1.setName("General");
+        Channel c2 = new Channel(2, false);
+        c2.setName("General");
+        Channel c1Copy = new Channel(1, false);
+        c1Copy.setName("General");
+
+        assertEquals(0, c1.compareTo(c1Copy));
+        assertEquals(c1, c1Copy);
+
+        assertTrue(c1.compareTo(c2) < 0);
+        assertTrue(c2.compareTo(c1) > 0);
+        assertFalse(c1.equals(c2));
+    }
+
+    public void testServerNullHostHandling() {
+        se.lublin.humla.model.Server nullHostServer = new se.lublin.humla.model.Server(1, "NullHost", null, 0, "User", "Pass");
+        assertEquals("", nullHostServer.getSrvHost());
+        assertEquals(Constants.DEFAULT_PORT, nullHostServer.getSrvPort());
+    }
+
+    public void testModelHandlerParentCyclePrevention() {
+        se.lublin.humla.util.IHumlaObserver observer = new se.lublin.humla.util.HumlaObserver();
+        se.lublin.humla.protocol.ModelHandler handler = new se.lublin.humla.protocol.ModelHandler(null, observer, null, null, null);
+
+        // Create Channel 1 with Parent 0 (Root)
+        Mumble.ChannelState.Builder cs1 = Mumble.ChannelState.newBuilder();
+        cs1.setChannelId(1);
+        cs1.setParent(0);
+        cs1.setName("Channel1");
+        handler.messageChannelState(cs1.build());
+
+        // Create Channel 2 with Parent 1
+        Mumble.ChannelState.Builder cs2 = Mumble.ChannelState.newBuilder();
+        cs2.setChannelId(2);
+        cs2.setParent(1);
+        cs2.setName("Channel2");
+        handler.messageChannelState(cs2.build());
+
+        Channel ch1 = handler.getChannels().get(1);
+        Channel ch2 = handler.getChannels().get(2);
+        assertNotNull(ch1);
+        assertNotNull(ch2);
+        assertEquals(ch1, ch2.getParent());
+
+        // Malicious or buggy message: try to set Channel 1's parent to Channel 2 (forming a 1 <-> 2 cycle)
+        Mumble.ChannelState.Builder cycleMsg = Mumble.ChannelState.newBuilder();
+        cycleMsg.setChannelId(1);
+        cycleMsg.setParent(2);
+        handler.messageChannelState(cycleMsg.build());
+
+        // Parent of ch1 should NOT be ch2 (cycle prevented)
+        assertFalse(ch1.getParent() == ch2);
     }
 }

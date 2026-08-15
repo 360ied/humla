@@ -261,11 +261,22 @@ public final class Channel implements IChannel, Comparable<Channel> {
 
     @Override
     public int compareTo(Channel another) {
-        if(mPosition != another.getPosition())
-            return ((Integer)mPosition).compareTo(another.getPosition());
-        if (mName == null && another.getName() == null) return 0;
-        if (mName == null) return -1;
-        if (another.getName() == null) return 1;
-        return mName.compareTo(another.getName());
+        if (another == null) {
+            return 1;
+        }
+        if (mPosition != another.getPosition()) {
+            return ((Integer) mPosition).compareTo(another.getPosition());
+        }
+        if (mName != null && another.getName() != null) {
+            int nameCompare = mName.compareTo(another.getName());
+            if (nameCompare != 0) {
+                return nameCompare;
+            }
+        } else if (mName == null && another.getName() != null) {
+            return -1;
+        } else if (mName != null && another.getName() == null) {
+            return 1;
+        }
+        return ((Integer) mId).compareTo(another.getId());
     }
 }

@@ -25,8 +25,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import se.lublin.humla.R;
 import se.lublin.humla.model.Channel;
@@ -88,6 +90,18 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
      * @param id The channel ID.
      * @return The newly created stub channel.
      */
+    private boolean isAncestor(Channel ancestor, Channel node) {
+        Channel current = node;
+        Set<Integer> visited = new HashSet<Integer>();
+        while (current != null && visited.add(current.getId())) {
+            if (current.getId() == ancestor.getId()) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
+    }
+
     private Channel createStubChannel(int id) {
         Channel channel = new Channel(id, false);
         mChannels.put(id, channel);
@@ -141,7 +155,7 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
                 parent = createStubChannel(msg.getParent());
             }
             Channel oldParent = channel.getParent();
-            if (oldParent != parent) {
+            if (oldParent != parent && !isAncestor(channel, parent)) {
                 channel.setParent(parent);
                 parent.addSubchannel(channel);
                 if(oldParent != null) {

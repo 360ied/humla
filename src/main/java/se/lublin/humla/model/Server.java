@@ -181,6 +181,11 @@ public class Server implements Parcelable {
         if (mResolvedHost != null) {
             return;
         }
+        if (mHost == null) {
+            mResolvedHost = "";
+            mResolvedPort = mPort != 0 ? mPort : Constants.DEFAULT_PORT;
+            return;
+        }
         // if we have a port then don't bother with SRV
         if (mPort != 0) {
             mResolvedHost = mHost;

@@ -51,6 +51,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
+import se.lublin.humla.Constants;
 import se.lublin.humla.exception.NotConnectedException;
 import se.lublin.humla.exception.NotSynchronizedException;
 import se.lublin.humla.protobuf.Mumble;
@@ -220,8 +221,12 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
                 mServerVersion = (major << 16) | (minor << 8) | patch;
                 mServerVersionV2 = v2;
             } else if (msg.hasVersionV1()) {
-                mServerVersion = msg.getVersionV1();
-                mServerVersionV2 = msg.getVersionV1();
+                int v1 = msg.getVersionV1();
+                mServerVersion = v1;
+                int major = (v1 >> 16) & 0xFFFF;
+                int minor = (v1 >> 8) & 0xFF;
+                int patch = v1 & 0xFF;
+                mServerVersionV2 = Constants.encodeVersionV2(major, minor, patch);
             } else {
                 mServerVersion = 0;
                 mServerVersionV2 = 0;

@@ -19,6 +19,10 @@ package se.lublin.humla.model;
 
 import com.google.protobuf.ByteString;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 public class User implements IUser, Comparable<User> {
 
     private int mSession;
@@ -47,7 +51,7 @@ public class User implements IUser, Comparable<User> {
     // Local state
     private boolean mLocalMuted;
     private boolean mLocalIgnored;
-    private java.util.List<Integer> mListeningChannels = new java.util.concurrent.CopyOnWriteArrayList<Integer>();
+    private final CopyOnWriteArrayList<Integer> mListeningChannels = new CopyOnWriteArrayList<Integer>();
 
 
     /** The number of samples normally available from the user. */
@@ -248,14 +252,12 @@ public class User implements IUser, Comparable<User> {
     }
 
     @Override
-    public java.util.List<Integer> getListeningChannels() {
-        return java.util.Collections.unmodifiableList(mListeningChannels);
+    public List<Integer> getListeningChannels() {
+        return Collections.unmodifiableList(mListeningChannels);
     }
 
     public void addListeningChannel(int channelId) {
-        if (!mListeningChannels.contains(channelId)) {
-            mListeningChannels.add(channelId);
-        }
+        mListeningChannels.addIfAbsent(channelId);
     }
 
     public void removeListeningChannel(int channelId) {

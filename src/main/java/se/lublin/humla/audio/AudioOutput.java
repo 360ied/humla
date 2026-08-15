@@ -232,8 +232,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
     }
 
     public void queueVoiceData(byte[] data, HumlaUDPMessageType messageType) {
-        if(!mRunning) {
-            Log.w("MUM_AUDIO", "queueVoiceData dropped because mRunning=false");
+        if(!mRunning || data == null || data.length < 2) {
             return;
         }
 
@@ -242,28 +241,49 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         pds.skip(1);
         int session = (int) pds.readLong();
         int seq = (int) pds.readLong();
+
         User user = mListener.getUser(session);
+        if (user == null && pds.left() > 2) {
+            int candidateSession = seq;
+            User candidateUser = mListener.getUser(candidateSession);
+            if (candidateUser != null) {
+                session = candidateSession;
+                user = candidateUser;
+                // Skip context and read actual sequence
+                pds.readLong(); // context
+                seq = (int) pds.readLong(); // actual sequence
+            }
+        }
+
         if (user == null) {
             user = new User(session, "User " + session);
         }
-        Log.i("MUM_AUDIO", "queueVoiceData session=" + session + ", seq=" + seq + ", user=" + user.getName() + ", rawFirst16=" + java.util.Arrays.toString(java.util.Arrays.copyOf(data, Math.min(data.length, 16))));
-        if(!user.isLocalMuted()) {
 
+        HumlaUDPMessageType codec = messageType;
+        // If messageType is CELTAlpha (ordinal 0) but payload contains Opus data, use Opus codec
+        if (codec == HumlaUDPMessageType.UDPVoiceCELTAlpha && pds.left() > 2) {
+            codec = HumlaUDPMessageType.UDPVoiceOpus;
+        }
+
+        Log.i("MUM_AUDIO", "queueVoiceData session=" + session + ", seq=" + seq + ", codec=" + codec + ", user=" + user.getName() + ", left=" + pds.left());
+
+        if(!user.isLocalMuted()) {
             // Synchronize so we don't destroy an output while we add a buffer to it.
             mPacketLock.lock();
             AudioOutputSpeech aop = mAudioOutputs.get(session);
-            if(aop != null && aop.getCodec() != messageType) {
+            if(aop != null && aop.getCodec() != codec) {
                 aop.destroy();
                 aop = null;
             }
             if(aop == null) {
                 try {
-                    aop = new AudioOutputSpeech(user, messageType, mBufferSize, this);
+                    aop = new AudioOutputSpeech(user, codec, mBufferSize, this);
                 } catch (NativeAudioException e) {
                     Log.e("MUM_AUDIO", "Failed to create audio user " + user.getName(), e);
+                    mPacketLock.unlock();
                     return;
                 }
-                Log.i("MUM_AUDIO", "Created audio user " + user.getName());
+                Log.i("MUM_AUDIO", "Created audio user " + user.getName() + " with codec " + codec);
                 mAudioOutputs.put(session, aop);
             }
             mPacketLock.unlock();

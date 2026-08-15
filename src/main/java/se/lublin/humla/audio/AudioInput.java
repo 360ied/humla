@@ -188,30 +188,42 @@ public class AudioInput implements Runnable {
     public void run() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
 
-        Log.i(TAG, "started");
+        Log.i("MUM_AUDIO", "AudioInput recording thread started, state=" + mAudioRecord.getState());
 
         mAudioRecord.startRecording();
 
-        if(mAudioRecord.getState() != AudioRecord.STATE_INITIALIZED)
+        if(mAudioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+            Log.e("MUM_AUDIO", "AudioRecord NOT initialized!");
             return;
+        }
 
         final short[] mAudioBuffer = new short[mFrameSize];
+        long frameCount = 0;
         // We loop when the 'recording' instance var is true instead of checking audio record state because we want to always cleanly shutdown.
         while(mRecording) {
             int shortsRead = mAudioRecord.read(mAudioBuffer, 0, mFrameSize);
+            frameCount++;
+            int maxAmp = 0;
+            for (int i = 0; i < shortsRead; i++) {
+                int abs = Math.abs(mAudioBuffer[i]);
+                if (abs > maxAmp) maxAmp = abs;
+            }
+            if (frameCount % 500 == 1) {
+                Log.i("MUM_AUDIO", "AudioInput read frame #" + frameCount + ", shortsRead=" + shortsRead + ", maxAmp=" + maxAmp);
+            }
             if(shortsRead == mFrameSize) {
                 mListener.onAudioInputReceived(mAudioBuffer, mFrameSize);
             } else if(shortsRead > 0) {
                 java.util.Arrays.fill(mAudioBuffer, shortsRead, mFrameSize, (short) 0);
                 mListener.onAudioInputReceived(mAudioBuffer, mFrameSize);
             } else {
-                Log.e(TAG, "Error fetching audio! AudioRecord error " + shortsRead);
+                Log.e("MUM_AUDIO", "Error fetching audio! AudioRecord error " + shortsRead);
             }
         }
 
         mAudioRecord.stop();
 
-        Log.i(TAG, "stopped");
+        Log.i("MUM_AUDIO", "AudioInput recording thread stopped");
     }
 
     public interface AudioInputListener {

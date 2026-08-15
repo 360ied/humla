@@ -247,6 +247,8 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
             long elapsed = getElapsed();
             mLastTCPPing = elapsed-msg.getTimestamp();
 
+            Log.i("MUM_AUDIO", "PING: remoteGood=" + mCryptState.mUiRemoteGood + ", uiGood=" + mCryptState.mUiGood + ", usingUDP=" + mUsingUDP + ", elapsed=" + elapsed);
+
             if(((mCryptState.mUiRemoteGood == 0) || (mCryptState.mUiGood == 0)) && mUsingUDP && elapsed > 20000000) {
                 mUsingUDP = false;
                 if(!shouldForceTCP() && mListener != null) {

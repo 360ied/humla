@@ -283,6 +283,8 @@ public class User implements IUser, Comparable<User> {
 
     @Override
     public int compareTo(User another) {
-        return getName().toLowerCase().compareTo(another.getName().toLowerCase());
+        String name = getName() != null ? getName().toLowerCase() : "";
+        String otherName = (another != null && another.getName() != null) ? another.getName().toLowerCase() : "";
+        return name.compareTo(otherName);
     }
 }

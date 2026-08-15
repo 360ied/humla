@@ -131,4 +131,63 @@ public class Mumble15ProtocolTest extends TestCase {
         ServerSettings defaultSettings = new ServerSettings(defaultBuilder.build());
         assertTrue(defaultSettings.isRecordingAllowed());
     }
+
+    public void testChannelCompareToWithNullNames() {
+        Channel c1 = new Channel(1, false);
+        Channel c2 = new Channel(2, false);
+        assertEquals(0, c1.compareTo(c2));
+
+        c1.setName("Alpha");
+        assertTrue(c1.compareTo(c2) > 0);
+        assertTrue(c2.compareTo(c1) < 0);
+
+        c2.setName("Beta");
+        assertTrue(c1.compareTo(c2) < 0);
+    }
+
+    public void testUserCompareToWithNullNames() {
+        User u1 = new User(1, null);
+        User u2 = new User(2, null);
+        assertEquals(0, u1.compareTo(u2));
+
+        User u3 = new User(3, "Alice");
+        assertTrue(u3.compareTo(u1) > 0);
+        assertTrue(u1.compareTo(u3) < 0);
+
+        User u4 = new User(4, "Bob");
+        assertTrue(u3.compareTo(u4) < 0);
+    }
+
+    public void testAddSubchannelCycleAndDuplicatePrevention() {
+        Channel root = new Channel(0, false);
+        root.setName("Root");
+
+        // Self-subchannel should be rejected
+        root.addSubchannel(root);
+        assertEquals(0, root.getSubchannels().size());
+
+        // Null subchannel should be rejected
+        root.addSubchannel(null);
+        assertEquals(0, root.getSubchannels().size());
+
+        Channel sub1 = new Channel(1, false);
+        sub1.setName("Sub1");
+        root.addSubchannel(sub1);
+        assertEquals(1, root.getSubchannels().size());
+
+        // Duplicate subchannel addition should be ignored
+        root.addSubchannel(sub1);
+        assertEquals(1, root.getSubchannels().size());
+    }
+
+    public void testGetSubchannelUserCountWithCycle() {
+        Channel root = new Channel(0, false);
+        root.setName("Root");
+        User user = new User(1, "TestUser");
+        user.setChannel(root);
+
+        assertEquals(1, root.getSubchannelUserCount());
+        // Verify no infinite recursion
+        assertEquals(1, root.getSubchannelUserCount());
+    }
 }

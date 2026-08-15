@@ -121,7 +121,7 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
             return;
 
         Channel channel = mChannels.get(msg.getChannelId());
-        Channel parent = mChannels.get(msg.getParent());
+        Channel parent = msg.hasParent() ? mChannels.get(msg.getParent()) : null;
 
         final boolean newChannel = channel == null;
 
@@ -136,12 +136,17 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
         if(msg.hasPosition())
             channel.setPosition(msg.getPosition());
 
-        if(msg.hasParent()) {
+        if(msg.hasParent() && msg.getParent() != msg.getChannelId() && msg.getChannelId() != 0) {
+            if (parent == null) {
+                parent = createStubChannel(msg.getParent());
+            }
             Channel oldParent = channel.getParent();
-            channel.setParent(parent);
-            parent.addSubchannel(channel);
-            if(oldParent != null) {
-                oldParent.removeSubchannel(channel);
+            if (oldParent != parent) {
+                channel.setParent(parent);
+                parent.addSubchannel(channel);
+                if(oldParent != null) {
+                    oldParent.removeSubchannel(channel);
+                }
             }
         }
 
@@ -159,26 +164,29 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
             channel.clearLinks();
             for(int link : msg.getLinksList()) {
                 Channel linked = mChannels.get(link);
-                channel.addLink(linked);
-                // Don't add this channel to the other channel's link list- this update occurs on
-                // server synchronization, and we will get a message for the other channels' links
-                // laster.
+                if (linked != null) {
+                    channel.addLink(linked);
+                }
             }
         }
 
         if(msg.getLinksRemoveCount() > 0) {
             for(int link : msg.getLinksRemoveList()) {
                 Channel linked = mChannels.get(link);
-                channel.removeLink(linked);
-                linked.removeLink(channel);
+                if (linked != null) {
+                    channel.removeLink(linked);
+                    linked.removeLink(channel);
+                }
             }
         }
 
         if(msg.getLinksAddCount() > 0) {
             for(int link : msg.getLinksAddList()) {
                 Channel linked = mChannels.get(link);
-                channel.addLink(linked);
-                linked.addLink(channel);
+                if (linked != null) {
+                    channel.addLink(linked);
+                    linked.addLink(channel);
+                }
             }
         }
 

@@ -53,6 +53,9 @@ public final class Channel implements IChannel, Comparable<Channel> {
      * @see User#setChannel(Channel)
      */
     protected void addUser(User user) {
+        if (user == null || mUsers.contains(user)) {
+            return;
+        }
         for (int i = 0; i < mUsers.size(); i++) {
             User u = mUsers.get(i);
             if (user.compareTo(u) <= 0) {
@@ -144,6 +147,9 @@ public final class Channel implements IChannel, Comparable<Channel> {
     }
 
     public void addSubchannel(Channel channel) {
+        if (channel == null || channel == this || mSubchannels.contains(channel)) {
+            return;
+        }
         for (int i = 0; i < mSubchannels.size(); i++) {
             Channel sc = mSubchannels.get(i);
             if (channel.compareTo(sc) <= 0) {
@@ -190,7 +196,9 @@ public final class Channel implements IChannel, Comparable<Channel> {
     public int getSubchannelUserCount() {
         int userCount = mUsers.size();
         for (Channel subc : mSubchannels) {
-            userCount += subc.getSubchannelUserCount();
+            if (subc != null && subc != this) {
+                userCount += subc.getSubchannelUserCount();
+            }
         }
         return userCount;
     }
@@ -243,6 +251,9 @@ public final class Channel implements IChannel, Comparable<Channel> {
     public int compareTo(Channel another) {
         if(mPosition != another.getPosition())
             return ((Integer)mPosition).compareTo(another.getPosition());
+        if (mName == null && another.getName() == null) return 0;
+        if (mName == null) return -1;
+        if (another.getName() == null) return 1;
         return mName.compareTo(another.getName());
     }
 }

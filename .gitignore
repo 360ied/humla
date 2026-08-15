@@ -2,6 +2,7 @@
 build/
 .idea/
 .gradle/
+.gradle-home/
 *.iml
 
 # Android

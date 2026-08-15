@@ -147,35 +147,47 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         }
 
         final short[] mix = new short[mBufferSize];
+        int consecutiveSilentFrames = 0;
+        boolean trackPlaying = true;
 
         while(mRunning) {
-            if(fetchAudio(mix, 0, mBufferSize)) {
+            boolean hasAudio = fetchAudio(mix, 0, mBufferSize);
+            if (hasAudio) {
+                if (!trackPlaying) {
+                    try {
+                        mAudioTrack.play();
+                        trackPlaying = true;
+                    } catch (IllegalStateException e) {
+                        Log.e(TAG, "Failed to start AudioTrack", e);
+                    }
+                }
+                consecutiveSilentFrames = 0;
                 int written = mAudioTrack.write(mix, 0, mBufferSize);
                 if (written < 0) {
                     Log.w(TAG, "AudioTrack.write returned error: " + written);
                 }
             } else {
-                Log.v(TAG, "Pausing thread.");
-                synchronized (mInactiveLock) {
-                    mAudioTrack.flush();
-                    mAudioTrack.pause();
-
-                    try {
-                        mInactiveLock.wait();
-                    } catch (InterruptedException e) {
-                        e.printStackTrace();
-                    }
-
-                    if (mRunning) {
+                consecutiveSilentFrames++;
+                if (consecutiveSilentFrames < 50) {
+                    Arrays.fill(mix, (short) 0);
+                    mAudioTrack.write(mix, 0, mBufferSize);
+                } else {
+                    if (trackPlaying) {
                         try {
-                            mAudioTrack.play();
+                            mAudioTrack.pause();
+                            trackPlaying = false;
                         } catch (IllegalStateException e) {
-                            Log.e(TAG, "Failed to resume AudioTrack playback", e);
-                            break;
+                            Log.e(TAG, "Error pausing AudioTrack", e);
+                        }
+                    }
+                    synchronized (mInactiveLock) {
+                        try {
+                            mInactiveLock.wait(100);
+                        } catch (InterruptedException e) {
+                            e.printStackTrace();
                         }
                     }
                 }
-                Log.v(TAG, "Resuming thread.");
             }
         }
 

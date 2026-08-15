@@ -250,11 +250,26 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         int seq = (int) pds.readLong();
 
         User user = mListener.getUser(session);
+        if (user == null && pds.left() > 2) {
+            int candidateSession = seq;
+            User candidateUser = mListener.getUser(candidateSession);
+            if (candidateUser != null) {
+                session = candidateSession;
+                user = candidateUser;
+                pds.readLong(); // context (e.g. 32)
+                seq = (int) pds.readLong(); // actual sequence
+            }
+        }
+
         if (user == null) {
             user = new User(session, "User " + session);
         }
 
         HumlaUDPMessageType codec = messageType;
+        if (codec == HumlaUDPMessageType.UDPVoiceCELTAlpha && pds.left() > 2) {
+            codec = HumlaUDPMessageType.UDPVoiceOpus;
+        }
+
         Log.i("MUM_AUDIO", "queueVoiceData session=" + session + ", seq=" + seq + ", codec=" + codec + ", user=" + user.getName() + ", left=" + pds.left());
 
         if(!user.isLocalMuted()) {

@@ -21,7 +21,11 @@ import junit.framework.TestCase;
 
 import se.lublin.humla.Constants;
 import se.lublin.humla.model.Channel;
+import se.lublin.humla.model.ServerSettings;
 import se.lublin.humla.model.User;
+import se.lublin.humla.protobuf.Mumble;
+
+import java.util.Arrays;
 
 /**
  * Tests Mumble 1.5 protocol encoding, listening channels, and channel enter restrictions.
@@ -45,6 +49,18 @@ public class Mumble15ProtocolTest extends TestCase {
         assertEquals(Constants.PROTOCOL_VERSION, legacyVersion);
     }
 
+    public void testLegacyV1ToV2Conversion() {
+        int v1 = (1 << 16) | (4 << 8) | 2; // 1.4.2
+        int major = (v1 >> 16) & 0xFFFF;
+        int minor = (v1 >> 8) & 0xFF;
+        int patch = v1 & 0xFF;
+        long v2 = Constants.encodeVersionV2(major, minor, patch);
+
+        assertEquals(1, (int) ((v2 >> 48) & 0xFFFF));
+        assertEquals(4, (int) ((v2 >> 32) & 0xFFFF));
+        assertEquals(2, (int) ((v2 >> 16) & 0xFFFF));
+    }
+
     public void testListeningChannels() {
         User user = new User(1, "TestUser");
         user.addListeningChannel(10);
@@ -59,6 +75,15 @@ public class Mumble15ProtocolTest extends TestCase {
         assertTrue(user.getListeningChannels().contains(20));
     }
 
+    public void testListeningChannelsAddIfAbsent() {
+        User user = new User(1, "TestUser");
+        user.addListeningChannel(10);
+        user.addListeningChannel(10);
+        user.addListeningChannel(10);
+        assertEquals(1, user.getListeningChannels().size());
+        assertTrue(user.getListeningChannels().contains(10));
+    }
+
     public void testChannelEnterRestrictions() {
         Channel channel = new Channel(5, false);
         assertFalse(channel.isEnterRestricted());
@@ -68,5 +93,42 @@ public class Mumble15ProtocolTest extends TestCase {
         channel.setCanEnter(false);
         assertTrue(channel.isEnterRestricted());
         assertFalse(channel.canEnter());
+    }
+
+    public void testPluginDataTransmissionProto() throws Exception {
+        Mumble.PluginDataTransmission.Builder builder = Mumble.PluginDataTransmission.newBuilder();
+        builder.setSenderSession(42);
+        builder.addAllReceiverSessions(Arrays.asList(1, 2, 3));
+        byte[] payload = new byte[]{0x01, 0x02, 0x03, 0x04};
+        builder.setData(com.google.protobuf.ByteString.copyFrom(payload));
+        builder.setDataID("test_plugin");
+
+        Mumble.PluginDataTransmission msg = builder.build();
+        byte[] serialized = msg.toByteArray();
+
+        Mumble.PluginDataTransmission parsed = Mumble.PluginDataTransmission.parseFrom(serialized);
+        assertEquals(42, parsed.getSenderSession());
+        assertEquals(3, parsed.getReceiverSessionsCount());
+        assertEquals(1, parsed.getReceiverSessions(0));
+        assertEquals(2, parsed.getReceiverSessions(1));
+        assertEquals(3, parsed.getReceiverSessions(2));
+        assertEquals("test_plugin", parsed.getDataID());
+        assertTrue(Arrays.equals(payload, parsed.getData().toByteArray()));
+    }
+
+    public void testServerSettingsRecordingAllowed() {
+        Mumble.ServerConfig.Builder configBuilder = Mumble.ServerConfig.newBuilder();
+        configBuilder.setRecordingAllowed(false);
+        ServerSettings settings = new ServerSettings(configBuilder.build());
+        assertFalse(settings.isRecordingAllowed());
+
+        Mumble.ServerConfig.Builder configBuilderAllowed = Mumble.ServerConfig.newBuilder();
+        configBuilderAllowed.setRecordingAllowed(true);
+        ServerSettings settingsAllowed = new ServerSettings(configBuilderAllowed.build());
+        assertTrue(settingsAllowed.isRecordingAllowed());
+
+        Mumble.ServerConfig.Builder defaultBuilder = Mumble.ServerConfig.newBuilder();
+        ServerSettings defaultSettings = new ServerSettings(defaultBuilder.build());
+        assertTrue(defaultSettings.isRecordingAllowed());
     }
 }

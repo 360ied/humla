@@ -214,10 +214,10 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                 // It's useful in preventing a metallic 'twang' when the user starts talking,
                 // caused by buffer underrun. The official Mumble project uses the same technique.
                 if(ts == 0) {
-                    int want = (int) Math.ceil(mUser.getAverageAvailable());
+                    int want = Math.min(2, (int) Math.ceil(mUser.getAverageAvailable()));
                     if (availPackets < want) {
                         mMissCount++;
-                        if(mMissCount < 20) {
+                        if(mMissCount < 5) {
                             Arrays.fill(mOut, 0);
                             System.arraycopy(mOut, 0, mBuffer, mBufferFilled, decodedSamples);
                             mBufferFilled += decodedSamples;

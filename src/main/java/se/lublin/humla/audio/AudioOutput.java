@@ -80,7 +80,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             throw new AudioInitializationException("Invalid minBufferSize returned from AudioTrack: " + minBufferSize);
         }
 
-        mBufferSize = AudioHandler.FRAME_SIZE * 2; // 960 samples (20ms at 48kHz)
+        mBufferSize = AudioHandler.FRAME_SIZE; // 480 samples (10ms at 48kHz)
         int trackBufferSizeInBytes = Math.max(minBufferSize, AudioHandler.FRAME_SIZE * 12 * 2);
         Log.v(TAG, "Using mix sample size " + mBufferSize + ", track buffer size in bytes: " + trackBufferSizeInBytes + ", system's min buffer size: " + minBufferSize);
 

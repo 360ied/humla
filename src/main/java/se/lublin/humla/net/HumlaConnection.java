@@ -615,10 +615,8 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
                     "available data length " + data.length + "!");
         }
         if (mServerVersion == 0x10202) applyLegacyCodecWorkaround(data);
-        if (!force && (shouldForceTCP() || !mUsingUDP) && mTCP != null) {
+        if (mTCP != null) {
             mTCP.sendMessage(data, length, HumlaTCPMessageType.UDPTunnel);
-        } else if (!shouldForceTCP() && mUDP != null) {
-            mUDP.sendMessage(data, length);
         }
     }
 

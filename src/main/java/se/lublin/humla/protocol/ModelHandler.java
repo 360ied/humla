@@ -435,7 +435,6 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
             mObserver.onUserStateUpdated(user);
     }
 
-
     @Override
     public void messageUserRemove(Mumble.UserRemove msg) {
         final User user = mUsers.get(msg.getSession());

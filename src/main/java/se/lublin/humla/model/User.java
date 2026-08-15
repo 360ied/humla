@@ -262,7 +262,6 @@ public class User implements IUser, Comparable<User> {
         mListeningChannels.remove(Integer.valueOf(channelId));
     }
 
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

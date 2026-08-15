@@ -222,7 +222,6 @@ public final class Channel implements IChannel, Comparable<Channel> {
         mCanEnter = canEnter;
     }
 
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

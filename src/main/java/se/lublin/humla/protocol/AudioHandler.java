@@ -402,7 +402,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
 
     @Override
     public void messageVoiceData(byte[] data, HumlaUDPMessageType messageType) {
-        Log.i("MUM_AUDIO", "IN messageVoiceData: bytes=" + (data != null ? data.length : 0) + ", type=" + messageType);
+        Log.i("MUM_AUDIO", "IN messageVoiceData: bytes=" + (data != null ? data.length : 0) + ", type=" + messageType + ", raw=" + java.util.Arrays.toString(data));
         synchronized (mOutput) {
             mOutput.queueVoiceData(data, messageType);
         }

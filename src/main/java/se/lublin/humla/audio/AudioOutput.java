@@ -255,10 +255,6 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         }
 
         HumlaUDPMessageType codec = messageType;
-        if (codec == HumlaUDPMessageType.UDPVoiceCELTAlpha && pds.left() > 2) {
-            codec = HumlaUDPMessageType.UDPVoiceOpus;
-        }
-
         Log.i("MUM_AUDIO", "queueVoiceData session=" + session + ", seq=" + seq + ", codec=" + codec + ", user=" + user.getName() + ", left=" + pds.left());
 
         if(!user.isLocalMuted()) {

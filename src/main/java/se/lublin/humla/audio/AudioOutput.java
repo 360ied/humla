@@ -207,11 +207,6 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
                 AudioOutputSpeech.Result result = future.get();
                 if (result.isAlive()) {
                     sources.add(result);
-                } else {
-                    AudioOutputSpeech speech = result.getSpeechOutput();
-                    Log.v(TAG, "Deleted audio user " + speech.getUser().getName());
-                    mAudioOutputs.remove(speech.getSession());
-                    speech.destroy();
                 }
             }
         } catch (InterruptedException e) {

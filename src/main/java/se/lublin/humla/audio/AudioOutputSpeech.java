@@ -118,9 +118,10 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
         synchronized (mJitterLock) {
             try {
-                if (mStartSeq == -1 || seq > mLastSeq + 50 || seq < mLastSeq - 100) {
+                if (mStartSeq == -1 || seq > mLastSeq + 50 || seq < mLastSeq - 100 || mMissCount > 5) {
                     mStartSeq = seq;
                     mJitterBuffer.reset();
+                    mMissCount = 0;
                 }
                 mLastSeq = seq;
                 int relativeSeq = seq - mStartSeq;
@@ -173,11 +174,13 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
         int decodedSamples = 0;
         boolean nextAlive = true;
 
-        if (mBufferFilled - mLastConsume > 0) {
+        if (mBufferFilled > mLastConsume) {
             // Shift over the remaining unconsumed data in the buffer.
             System.arraycopy(mBuffer, mLastConsume, mBuffer, 0, mBufferFilled - mLastConsume);
+            mBufferFilled -= mLastConsume;
+        } else {
+            mBufferFilled = 0;
         }
-        mBufferFilled -= mLastConsume;
 
         mLastConsume = mRequestedSamples;
 
@@ -311,6 +314,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                 }
             }
 
+            resizeBuffer(mBufferFilled + decodedSamples);
             System.arraycopy(mOut, 0, mBuffer, mBufferFilled, decodedSamples);
             mBufferFilled += decodedSamples;
         }

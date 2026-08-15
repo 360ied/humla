@@ -697,7 +697,7 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
     @Override
     public void onUDPDataReceived(byte[] data) {
         if(mServerVersion == 0x10202) applyLegacyCodecWorkaround(data);
-        int dataType = data[0] >> 5 & 0x7;
+        int dataType = ((data[0] & 0xFF) >>> 5) & 0x7;
         if(dataType < 0 || dataType > HumlaUDPMessageType.values().length - 1) return; // Discard invalid data types
         HumlaUDPMessageType udpDataType = HumlaUDPMessageType.values()[dataType];
 

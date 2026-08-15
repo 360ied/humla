@@ -102,6 +102,7 @@ public class HumlaUDP implements Runnable {
 
             final DatagramPacket packet = new DatagramPacket(new byte[BUFFER_SIZE], BUFFER_SIZE);
             while (mConnected) {
+                packet.setData(packet.getData(), 0, BUFFER_SIZE);
                 mUDPSocket.receive(packet);
                 final byte[] data = packet.getData();
                 final int length = packet.getLength();
@@ -180,19 +181,10 @@ public class HumlaUDP implements Runnable {
 
         try {
             byte[] encryptedData = mCryptState.encrypt(data, length);
-            final DatagramPacket packet = new DatagramPacket(encryptedData, encryptedData.length);
-            packet.setAddress(mResolvedHost);
-            packet.setPort(mPort);
+            final DatagramPacket packet = new DatagramPacket(encryptedData, encryptedData.length, mResolvedHost, mPort);
             mSendQueue.add(packet);
-        } catch (BadPaddingException e) {
-            // TODO
-            e.printStackTrace();
-        } catch (IllegalBlockSizeException e) {
-            // TODO
-            e.printStackTrace();
-        } catch (ShortBufferException e) {
-            // TODO
-            e.printStackTrace();
+        } catch (BadPaddingException | IllegalBlockSizeException | ShortBufferException e) {
+            Log.e(TAG, "Failed to encrypt UDP message", e);
         }
     }
 
@@ -239,10 +231,12 @@ public class HumlaUDP implements Runnable {
                     DatagramPacket packet = mQueue.take();
                     mSocket.send(packet);
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    Log.e(TAG, "IOException in outgoing UDP consumer", e);
                 } catch (InterruptedException e) {
                     // Our datagram thread interrupted us. We should stop reading.
                     interrupted = true;
+                } catch (Throwable t) {
+                    Log.e(TAG, "Unexpected error in outgoing UDP consumer", t);
                 }
             }
             Log.d(TAG, "Datagram outbox consumer shutdown");

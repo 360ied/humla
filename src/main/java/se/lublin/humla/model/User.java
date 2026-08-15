@@ -47,7 +47,7 @@ public class User implements IUser, Comparable<User> {
     // Local state
     private boolean mLocalMuted;
     private boolean mLocalIgnored;
-    private java.util.List<Integer> mListeningChannels = new java.util.ArrayList<Integer>();
+    private java.util.List<Integer> mListeningChannels = new java.util.concurrent.CopyOnWriteArrayList<Integer>();
 
 
     /** The number of samples normally available from the user. */

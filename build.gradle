@@ -61,7 +61,7 @@ android {
     namespace = 'se.lublin.humla'
 
     compileSdk = 36
-    ndkVersion = '29.0.14206865'
+    ndkVersion = '25.1.8937393'
     //buildToolsVersion '29.0.3'
 
     compileOptions {

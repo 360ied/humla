@@ -252,6 +252,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
                                     if (size > 0 && size <= pb.left()) {
                                         byte[] payload = pb.dataBlock(size);
+                                        Log.i("MUM_AUDIO", "Opus payload bytes: " + java.util.Arrays.toString(payload));
                                         ByteBuffer audioData = ByteBuffer.allocateDirect(size);
                                         audioData.put(payload);
                                         audioData.rewind();

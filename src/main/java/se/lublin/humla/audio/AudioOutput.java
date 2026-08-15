@@ -250,24 +250,11 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         int seq = (int) pds.readLong();
 
         User user = mListener.getUser(session);
-        if (user == null && pds.left() > 2) {
-            int candidateSession = seq;
-            User candidateUser = mListener.getUser(candidateSession);
-            if (candidateUser != null) {
-                session = candidateSession;
-                user = candidateUser;
-                // Skip context and read actual sequence
-                pds.readLong(); // context
-                seq = (int) pds.readLong(); // actual sequence
-            }
-        }
-
         if (user == null) {
             user = new User(session, "User " + session);
         }
 
         HumlaUDPMessageType codec = messageType;
-        // If messageType is CELTAlpha (ordinal 0) but payload contains Opus data, use Opus codec
         if (codec == HumlaUDPMessageType.UDPVoiceCELTAlpha && pds.left() > 2) {
             codec = HumlaUDPMessageType.UDPVoiceOpus;
         }

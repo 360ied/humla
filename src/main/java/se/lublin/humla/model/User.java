@@ -278,7 +278,7 @@ public class User implements IUser, Comparable<User> {
 
     @Override
     public int hashCode() {
-        return mId;
+        return mSession;
     }
 
     @Override

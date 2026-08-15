@@ -19,7 +19,9 @@ package se.lublin.humla.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class Channel implements IChannel, Comparable<Channel> {
     private int mId;
@@ -170,6 +172,9 @@ public final class Channel implements IChannel, Comparable<Channel> {
     }
 
     public void addLink(Channel channel) {
+        if (channel == null || channel == this || mLinks.contains(channel)) {
+            return;
+        }
         for (int i = 0; i < mLinks.size(); i++) {
             Channel sc = mLinks.get(i);
             if (channel.compareTo(sc) <= 0) {
@@ -194,10 +199,17 @@ public final class Channel implements IChannel, Comparable<Channel> {
      * @return The sum of users in this channel and its subchannel.
      */
     public int getSubchannelUserCount() {
+        return getSubchannelUserCount(new HashSet<Channel>());
+    }
+
+    private int getSubchannelUserCount(Set<Channel> visited) {
+        if (!visited.add(this)) {
+            return 0;
+        }
         int userCount = mUsers.size();
         for (Channel subc : mSubchannels) {
-            if (subc != null && subc != this) {
-                userCount += subc.getSubchannelUserCount();
+            if (subc != null) {
+                userCount += subc.getSubchannelUserCount(visited);
             }
         }
         return userCount;

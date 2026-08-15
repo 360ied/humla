@@ -190,4 +190,69 @@ public class Mumble15ProtocolTest extends TestCase {
         // Verify no infinite recursion
         assertEquals(1, root.getSubchannelUserCount());
     }
+
+    public void testSubchannelUserCountMultiHopCycle() {
+        Channel chA = new Channel(1, false);
+        chA.setName("A");
+        Channel chB = new Channel(2, false);
+        chB.setName("B");
+        Channel chC = new Channel(3, false);
+        chC.setName("C");
+
+        chA.addSubchannel(chB);
+        chB.addSubchannel(chC);
+        chC.addSubchannel(chA); // 3-hop cycle
+
+        User user = new User(10, "UserInB");
+        user.setChannel(chB);
+
+        assertEquals(1, chA.getSubchannelUserCount());
+        assertEquals(1, chB.getSubchannelUserCount());
+        assertEquals(1, chC.getSubchannelUserCount());
+    }
+
+    public void testUserEqualsAndHashCodeContract() {
+        User u1 = new User(100, "Alice");
+        u1.setUserId(1);
+
+        User u2 = new User(100, "Alice");
+        u2.setUserId(-1); // Unregistered
+
+        assertEquals(u1, u2);
+        assertEquals(u1.hashCode(), u2.hashCode());
+
+        java.util.HashSet<User> set = new java.util.HashSet<User>();
+        set.add(u1);
+        assertTrue(set.contains(u2));
+    }
+
+    public void testChannelAddLinkValidation() {
+        Channel chA = new Channel(1, false);
+        chA.setName("ChannelA");
+        Channel chB = new Channel(2, false);
+        chB.setName("ChannelB");
+
+        // Null link should be ignored safely
+        chA.addLink(null);
+        assertEquals(0, chA.getLinks().size());
+
+        // Self link should be ignored safely
+        chA.addLink(chA);
+        assertEquals(0, chA.getLinks().size());
+
+        // Valid link
+        chA.addLink(chB);
+        assertEquals(1, chA.getLinks().size());
+
+        // Duplicate link should be ignored
+        chA.addLink(chB);
+        assertEquals(1, chA.getLinks().size());
+    }
+
+    public void testEncodeVersionV2LargeValues() {
+        long versionV2 = Constants.encodeVersionV2(0x8000, 0x9000, 0xA000);
+        assertEquals(0x8000, (int) ((versionV2 >> 48) & 0xFFFF));
+        assertEquals(0x9000, (int) ((versionV2 >> 32) & 0xFFFF));
+        assertEquals(0xA000, (int) ((versionV2 >> 16) & 0xFFFF));
+    }
 }

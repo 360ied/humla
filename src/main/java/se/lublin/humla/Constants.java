@@ -35,7 +35,7 @@ public class Constants {
     public static final int DEFAULT_PORT = 64738;
 
     public static long encodeVersionV2(int major, int minor, int patch) {
-        return ((long) major << 48) | ((long) minor << 32) | ((long) patch << 16);
+        return (((long) major & 0xFFFFL) << 48) | (((long) minor & 0xFFFFL) << 32) | (((long) patch & 0xFFFFL) << 16);
     }
 }
 

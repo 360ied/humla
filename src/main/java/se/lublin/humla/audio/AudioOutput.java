@@ -242,9 +242,6 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         pds.skip(1);
         int session = (int) pds.readLong();
         int seq = (int) pds.readLong();
-        pds.rewind();
-        pds.skip(1);
-        pds.readLong();
         User user = mListener.getUser(session);
         if (user == null) {
             user = new User(session, "User " + session);

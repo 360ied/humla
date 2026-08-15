@@ -108,11 +108,11 @@ public class HumlaUDP implements Runnable {
                 final int length = packet.getLength();
 
                 if (!mCryptState.isValid()) {
-                    Log.d(TAG, "CryptState invalid, discarding packet");
+                    Log.w("MUM_AUDIO", "UDP packet dropped: CryptState invalid");
                     continue;
                 }
                 if (length < 5) {
-                    Log.d(TAG, "Packet too short, discarding");
+                    Log.w("MUM_AUDIO", "UDP packet dropped: length < 5 (" + length + ")");
                     continue;
                 }
 
@@ -121,6 +121,7 @@ public class HumlaUDP implements Runnable {
 
                     if (mListener != null) {
                         if (buffer != null) {
+                            Log.i("MUM_AUDIO", "UDP packet decrypted: rawLen=" + length + ", decLen=" + buffer.length + ", type=" + (((buffer[0] & 0xFF) >>> 5) & 0x7));
                             mListener.onUDPDataReceived(buffer);
                         } else if (mCryptState.getLastGoodElapsed() > 5000000 &&
                                 mCryptState.getLastRequestElapsed() > 5000000) {
@@ -131,13 +132,13 @@ public class HumlaUDP implements Runnable {
                                     mListener.resyncCryptState();
                                 }
                             });
-                            Log.d(TAG, "Packet failed to decrypt, discarding and requesting crypt state resync");
+                            Log.w("MUM_AUDIO", "UDP packet decrypt failed, requesting resync");
                         } else {
-                            Log.d(TAG, "Packet failed to decrypt, discarding");
+                            Log.w("MUM_AUDIO", "UDP packet decrypt failed (len=" + length + ")");
                         }
                     }
                 } catch (BadPaddingException | IllegalBlockSizeException | ShortBufferException e) {
-                    Log.d(TAG, "Discarding packet", e);
+                    Log.e("MUM_AUDIO", "UDP decryption exception", e);
                 }
             }
         } catch (final IOException e) {
@@ -226,10 +227,15 @@ public class HumlaUDP implements Runnable {
         public void run() {
             Log.d(TAG, "Datagram outbox consumer active");
             boolean interrupted = false;
+            long sentCount = 0;
             while (!interrupted) {
                 try {
                     DatagramPacket packet = mQueue.take();
                     mSocket.send(packet);
+                    sentCount++;
+                    if (sentCount % 100 == 1) {
+                        Log.i("MUM_AUDIO", "UDP OUT sent packet #" + sentCount + " len=" + packet.getLength() + " to " + packet.getSocketAddress());
+                    }
                 } catch (IOException e) {
                     Log.e(TAG, "IOException in outgoing UDP consumer", e);
                 } catch (InterruptedException e) {

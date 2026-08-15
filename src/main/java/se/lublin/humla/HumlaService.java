@@ -227,9 +227,10 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
         @Override
         public User getUser(int session) {
             if (mModelHandler != null) {
-                return mModelHandler.getUser(session);
+                User u = mModelHandler.getUser(session);
+                if (u != null) return u;
             }
-            return null;
+            return new User(session, "User " + session);
         }
     };
 

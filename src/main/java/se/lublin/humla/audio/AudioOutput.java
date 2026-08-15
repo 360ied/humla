@@ -232,17 +232,25 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
     }
 
     public void queueVoiceData(byte[] data, HumlaUDPMessageType messageType) {
-        if(!mRunning)
+        if(!mRunning) {
+            Log.w("MUM_AUDIO", "queueVoiceData dropped because mRunning=false");
             return;
+        }
 
         byte msgFlags = (byte) (data[0] & 0x1f);
         PacketBuffer pds = new PacketBuffer(data, data.length);
         pds.skip(1);
         int session = (int) pds.readLong();
+        int seq = (int) pds.readLong();
+        pds.rewind();
+        pds.skip(1);
+        pds.readLong();
         User user = mListener.getUser(session);
-        if(user != null && !user.isLocalMuted()) {
-            // TODO check for whispers here
-            int seq = (int) pds.readLong();
+        if (user == null) {
+            user = new User(session, "User " + session);
+        }
+        Log.i("MUM_AUDIO", "queueVoiceData session=" + session + ", seq=" + seq + ", user=" + user.getName() + ", rawFirst16=" + java.util.Arrays.toString(java.util.Arrays.copyOf(data, Math.min(data.length, 16))));
+        if(!user.isLocalMuted()) {
 
             // Synchronize so we don't destroy an output while we add a buffer to it.
             mPacketLock.lock();
@@ -255,11 +263,10 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
                 try {
                     aop = new AudioOutputSpeech(user, messageType, mBufferSize, this);
                 } catch (NativeAudioException e) {
-                    Log.v(TAG, "Failed to create audio user " + user.getName());
-                    e.printStackTrace();
+                    Log.e("MUM_AUDIO", "Failed to create audio user " + user.getName(), e);
                     return;
                 }
-                Log.v(TAG, "Created audio user " + user.getName());
+                Log.i("MUM_AUDIO", "Created audio user " + user.getName());
                 mAudioOutputs.put(session, aop);
             }
             mPacketLock.unlock();
@@ -271,7 +278,6 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
                 mInactiveLock.notify();
             }
         }
-
     }
 
     @Override

@@ -17,6 +17,7 @@
 
 package se.lublin.humla.audio;
 
+import android.util.Log;
 import com.googlecode.javacpp.IntPointer;
 
 import java.nio.BufferOverflowException;
@@ -160,6 +161,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                 synchronized (mJitterLock) {
                     mJitterBuffer.put(packet);
                 }
+                Log.i("MUM_AUDIO", "addFrameToBuffer session=" + mUser.getSession() + ", codec=" + mCodec + ", seq=" + seq + ", relSeq=" + relativeSeq + ", samples=" + samples);
             } catch (BufferOverflowException e) {
                 e.printStackTrace();
             }
@@ -168,6 +170,9 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
     @Override
     public Result call() throws Exception {
+        int decodedSamples = 0;
+        boolean nextAlive = true;
+
         if (mBufferFilled - mLastConsume > 0) {
             // Shift over the remaining unconsumed data in the buffer.
             System.arraycopy(mBuffer, mLastConsume, mBuffer, 0, mBufferFilled - mLastConsume);
@@ -179,12 +184,8 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
         if(mBufferFilled >= mRequestedSamples)
             return new Result(this, mLastAlive, mBuffer, mBufferFilled);
 
-        boolean nextAlive = mLastAlive;
-
-        while(mBufferFilled < mRequestedSamples) {
-            int decodedSamples = AudioHandler.FRAME_SIZE;
-            resizeBuffer(mBufferFilled + mAudioBufferSize);
-
+        while (mBufferFilled < mRequestedSamples) {
+            decodedSamples = AudioHandler.FRAME_SIZE;
             if(!mLastAlive)
                 Arrays.fill(mOut, 0);
             else {

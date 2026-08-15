@@ -114,10 +114,15 @@ public class PacketBuffer {
             throw new BufferUnderflowException();
         }
 
-        final long i = next() | next() << 8 | next() << 16 | next() << 24 |
-                next() << 32 | next() << 40 | next() << 48 |
-                next() << 56;
-        return i;
+        final long i = ((long) next()) |
+                (((long) next()) << 8) |
+                (((long) next()) << 16) |
+                (((long) next()) << 24) |
+                (((long) next()) << 32) |
+                (((long) next()) << 40) |
+                (((long) next()) << 48) |
+                (((long) next()) << 56);
+        return Double.longBitsToDouble(i);
     }
 
     public float readFloat() {
@@ -125,7 +130,7 @@ public class PacketBuffer {
             throw new BufferUnderflowException();
         }
 
-        final int i = next() | next() << 8 | next() << 16 | next() << 24;
+        final int i = next() | (next() << 8) | (next() << 16) | (next() << 24);
         return Float.intBitsToFloat(i);
     }
 
@@ -136,16 +141,16 @@ public class PacketBuffer {
         if ((v & 0x80) == 0x00) {
             i = v & 0x7F;
         } else if ((v & 0xC0) == 0x80) {
-            i = (v & 0x3F) << 8 | next();
+            i = ((v & 0x3F) << 8) | next();
         } else if ((v & 0xF0) == 0xF0) {
             final int tmp = (int) (v & 0xFC);
             switch (tmp) {
                 case 0xF0:
-                    i = next() << 24 | next() << 16 | next() << 8 | next();
+                    i = (((long) next()) << 24) | (((long) next()) << 16) | (((long) next()) << 8) | ((long) next());
                     break;
                 case 0xF4:
-                    i = next() << 56 | next() << 48 | next() << 40 | next() << 32 |
-                            next() << 24 | next() << 16 | next() << 8 | next();
+                    i = (((long) next()) << 56) | (((long) next()) << 48) | (((long) next()) << 40) | (((long) next()) << 32) |
+                            (((long) next()) << 24) | (((long) next()) << 16) | (((long) next()) << 8) | ((long) next());
                     break;
                 case 0xF8:
                     i = readLong();
@@ -159,9 +164,9 @@ public class PacketBuffer {
                     throw new BufferUnderflowException();
             }
         } else if ((v & 0xF0) == 0xE0) {
-            i = (v & 0x0F) << 24 | next() << 16 | next() << 8 | next();
+            i = ((v & 0x0F) << 24) | (((long) next()) << 16) | (((long) next()) << 8) | ((long) next());
         } else if ((v & 0xE0) == 0xC0) {
-            i = (v & 0x1F) << 16 | next() << 8 | next();
+            i = ((v & 0x1F) << 16) | (((long) next()) << 8) | ((long) next());
         }
         return i;
     }
@@ -199,7 +204,7 @@ public class PacketBuffer {
     public void writeLong(long value) {
         long i = value;
 
-        if (((i & 0x8000000000000000L) > 0) && (~i < 0x100000000L)) {
+        if (i < 0 && (~i < 0x100000000L)) {
             // Signed number.
             i = ~i;
             if (i <= 0x3) {

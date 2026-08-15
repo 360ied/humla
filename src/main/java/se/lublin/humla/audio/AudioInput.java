@@ -199,7 +199,10 @@ public class AudioInput implements Runnable {
         // We loop when the 'recording' instance var is true instead of checking audio record state because we want to always cleanly shutdown.
         while(mRecording) {
             int shortsRead = mAudioRecord.read(mAudioBuffer, 0, mFrameSize);
-            if(shortsRead > 0) {
+            if(shortsRead == mFrameSize) {
+                mListener.onAudioInputReceived(mAudioBuffer, mFrameSize);
+            } else if(shortsRead > 0) {
+                java.util.Arrays.fill(mAudioBuffer, shortsRead, mFrameSize, (short) 0);
                 mListener.onAudioInputReceived(mAudioBuffer, mFrameSize);
             } else {
                 Log.e(TAG, "Error fetching audio! AudioRecord error " + shortsRead);

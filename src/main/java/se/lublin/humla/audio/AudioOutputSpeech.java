@@ -57,6 +57,8 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
     private int mRequestedSamples; // Number of samples requested
 
     // State-specific
+    private int mStartSeq = -1;
+    private int mLastSeq = -1;
     private float[] mBuffer;
     private float[] mOut;
     private float[] mFadeOut;
@@ -115,6 +117,13 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
         synchronized (mJitterLock) {
             try {
+                if (mStartSeq == -1 || seq > mLastSeq + 50 || seq < mLastSeq - 100) {
+                    mStartSeq = seq;
+                    mJitterBuffer.reset();
+                }
+                mLastSeq = seq;
+                int relativeSeq = seq - mStartSeq;
+
                 int samples = 0;
                 if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
                     long header = pb.readLong();
@@ -144,8 +153,10 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                 pb.rewind();
 
                 int size = pb.left();
-                byte[] data = pb.dataBlock(size);
-                Speex.JitterBufferPacket packet = new Speex.JitterBufferPacket(data, size, AudioHandler.FRAME_SIZE * seq, samples, 0, flags);
+                ByteBuffer directBuffer = ByteBuffer.allocateDirect(size);
+                directBuffer.put(pb.bufferBlock(size));
+                directBuffer.rewind();
+                Speex.JitterBufferPacket packet = new Speex.JitterBufferPacket(directBuffer, size, AudioHandler.FRAME_SIZE * relativeSeq, samples, 0, flags);
                 synchronized (mJitterLock) {
                     mJitterBuffer.put(packet);
                 }

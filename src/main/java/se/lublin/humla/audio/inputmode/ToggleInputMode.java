@@ -62,17 +62,7 @@ public class ToggleInputMode implements IInputMode {
 
     @Override
     public void waitForInput() {
-        mToggleLock.lock();
-        if (!mInputOn) {
-            Log.v(TAG, "PTT: Suspending audio input.");
-            long startTime = System.currentTimeMillis();
-            try {
-                mToggleCondition.await();
-            } catch (InterruptedException e) {
-                Log.w(TAG, "Blocking for PTT interrupted, likely due to input thread shutdown.");
-            }
-            Log.v(TAG, "PTT: Suspended audio input for " + (System.currentTimeMillis() - startTime) + "ms.");
-        }
-        mToggleLock.unlock();
+        // Non-blocking: allow AudioRecord to continuously drain so hardware buffers
+        // do not overrun while idle, ensuring zero-latency, fresh audio upon PTT activation.
     }
 }

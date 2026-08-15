@@ -13,3 +13,7 @@ src/main/obj/
 
 # Java
 *.class
+
+# direnv
+.direnv/
+

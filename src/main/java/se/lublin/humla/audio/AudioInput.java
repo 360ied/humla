@@ -82,10 +82,11 @@ public class AudioInput implements Runnable {
         if (minBufferSize <= 0)
             throw new AudioInitializationException("Invalid buffer size returned (unsupported sample rate).");
 
+        int bufferSize = Math.max(minBufferSize * 2, (sampleRate / 100) * 12 * 2);
         AudioRecord audioRecord;
         try {
             audioRecord = new AudioRecord(audioSource, sampleRate, AudioFormat.CHANNEL_IN_MONO,
-                                                 AudioFormat.ENCODING_PCM_16BIT, minBufferSize);
+                                                 AudioFormat.ENCODING_PCM_16BIT, bufferSize);
         } catch (IllegalArgumentException e) {
             throw new AudioInitializationException(e);
         }

@@ -76,16 +76,24 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
 
         int minBufferSize = AudioTrack.getMinBufferSize(AudioHandler.SAMPLE_RATE,
                 AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        mBufferSize = Math.min(minBufferSize, AudioHandler.FRAME_SIZE * 12);
-        Log.v(TAG, "Using buffer size " + mBufferSize + ", system's min buffer size: " + minBufferSize);
+        if (minBufferSize <= 0) {
+            throw new AudioInitializationException("Invalid minBufferSize returned from AudioTrack: " + minBufferSize);
+        }
+
+        mBufferSize = AudioHandler.FRAME_SIZE * 2; // 960 samples (20ms at 48kHz)
+        int trackBufferSizeInBytes = Math.max(minBufferSize, AudioHandler.FRAME_SIZE * 12 * 2);
+        Log.v(TAG, "Using mix sample size " + mBufferSize + ", track buffer size in bytes: " + trackBufferSizeInBytes + ", system's min buffer size: " + minBufferSize);
 
         try {
             mAudioTrack = new AudioTrack(audioStream,
                     AudioHandler.SAMPLE_RATE,
                     AudioFormat.CHANNEL_OUT_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
-                    mBufferSize,
+                    trackBufferSizeInBytes,
                     AudioTrack.MODE_STREAM);
+            if (mAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) {
+                throw new AudioInitializationException("AudioTrack failed to initialize (state: " + mAudioTrack.getState() + ")");
+            }
         } catch (IllegalArgumentException e) {
             throw new AudioInitializationException(e);
         }
@@ -130,13 +138,22 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         Log.v(TAG, "Started thread.");
         android.os.Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
         mRunning = true;
-        mAudioTrack.play();
+        try {
+            mAudioTrack.play();
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Failed to start AudioTrack playback", e);
+            mRunning = false;
+            return;
+        }
 
         final short[] mix = new short[mBufferSize];
 
         while(mRunning) {
             if(fetchAudio(mix, 0, mBufferSize)) {
-                mAudioTrack.write(mix, 0, mBufferSize);
+                int written = mAudioTrack.write(mix, 0, mBufferSize);
+                if (written < 0) {
+                    Log.w(TAG, "AudioTrack.write returned error: " + written);
+                }
             } else {
                 Log.v(TAG, "Pausing thread.");
                 synchronized (mInactiveLock) {
@@ -149,14 +166,25 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
                         e.printStackTrace();
                     }
 
-                    mAudioTrack.play();
+                    if (mRunning) {
+                        try {
+                            mAudioTrack.play();
+                        } catch (IllegalStateException e) {
+                            Log.e(TAG, "Failed to resume AudioTrack playback", e);
+                            break;
+                        }
+                    }
                 }
                 Log.v(TAG, "Resuming thread.");
             }
         }
 
-        mAudioTrack.flush();
-        mAudioTrack.stop();
+        try {
+            mAudioTrack.flush();
+            mAudioTrack.stop();
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Error stopping AudioTrack", e);
+        }
     }
 
     /**

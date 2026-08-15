@@ -116,6 +116,11 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
 
     private Channel createStubChannel(int id) {
         Channel channel = new Channel(id, false);
+        for (User u : mUsers.values()) {
+            if (u.getListeningChannels() != null && u.getListeningChannels().contains(id)) {
+                channel.addListener(u);
+            }
+        }
         mChannels.put(id, channel);
         return channel;
     }
@@ -152,9 +157,11 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
         final boolean newChannel = channel == null;
 
         if(channel == null) {
-            channel = new Channel(msg.getChannelId(), msg.getTemporary());
-            mChannels.put(msg.getChannelId(), channel);
+            channel = createStubChannel(msg.getChannelId());
         }
+
+        if(msg.hasTemporary())
+            channel.setTemporary(msg.getTemporary());
 
         if(msg.hasName())
             channel.setName(msg.getName());
@@ -223,11 +230,6 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
             channel.setCanEnter(msg.getCanEnter());
 
         if(newChannel) {
-            for (User u : mUsers.values()) {
-                if (u.getListeningChannels() != null && u.getListeningChannels().contains(channel.getId())) {
-                    channel.addListener(u);
-                }
-            }
             mObserver.onChannelAdded(channel);
         } else {
             mObserver.onChannelStateUpdated(channel);
@@ -239,6 +241,9 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
     public void messageChannelRemove(Mumble.ChannelRemove msg) {
         final Channel channel = mChannels.get(msg.getChannelId());
         if(channel != null && channel.getId() != 0) {
+            for (User u : mUsers.values()) {
+                u.removeListeningChannel(channel.getId());
+            }
             channel.clearListeners();
             mChannels.remove(channel.getId());
             Channel parent = channel.getParent();

@@ -460,4 +460,71 @@ public class Mumble15ProtocolTest extends TestCase {
         assertEquals(1, channel20.getListeners().size());
         assertEquals("Alice", channel20.getListeners().get(0).getName());
     }
+
+    public void testModelHandlerStubChannelSyncsExistingListeners() {
+        se.lublin.humla.util.IHumlaObserver observer = new se.lublin.humla.util.HumlaObserver();
+        se.lublin.humla.protocol.ModelHandler handler = new se.lublin.humla.protocol.ModelHandler(null, observer, null, null, null);
+
+        // User 1 connects and listens to channel 50
+        Mumble.UserState.Builder us = Mumble.UserState.newBuilder();
+        us.setSession(1);
+        us.setName("Alice");
+        us.addListeningChannelAdd(50);
+        handler.messageUserState(us.build());
+
+        // Channel 60 arrives with parent 50 (creating stub channel 50)
+        Mumble.ChannelState.Builder csChild = Mumble.ChannelState.newBuilder();
+        csChild.setChannelId(60);
+        csChild.setName("Child60");
+        csChild.setParent(50);
+        handler.messageChannelState(csChild.build());
+
+        Channel stub50 = handler.getChannel(50);
+        assertNotNull(stub50);
+        assertEquals(1, stub50.getListeners().size());
+        assertEquals("Alice", stub50.getListeners().get(0).getName());
+
+        // Channel 50 state arrives later
+        Mumble.ChannelState.Builder csParent = Mumble.ChannelState.newBuilder();
+        csParent.setChannelId(50);
+        csParent.setName("Parent50");
+        handler.messageChannelState(csParent.build());
+
+        assertEquals(1, stub50.getListeners().size());
+        assertEquals("Alice", stub50.getListeners().get(0).getName());
+    }
+
+    public void testModelHandlerChannelRemoveCleansUpUserListeningChannels() {
+        se.lublin.humla.util.IHumlaObserver observer = new se.lublin.humla.util.HumlaObserver();
+        se.lublin.humla.protocol.ModelHandler handler = new se.lublin.humla.protocol.ModelHandler(null, observer, null, null, null);
+
+        // Channel 10 created
+        Mumble.ChannelState.Builder cs = Mumble.ChannelState.newBuilder();
+        cs.setChannelId(10);
+        cs.setName("Channel10");
+        handler.messageChannelState(cs.build());
+
+        // User 1 listens to Channel 10
+        Mumble.UserState.Builder us = Mumble.UserState.newBuilder();
+        us.setSession(1);
+        us.setName("Alice");
+        us.addListeningChannelAdd(10);
+        handler.messageUserState(us.build());
+
+        User user = handler.getUser(1);
+        Channel channel = handler.getChannel(10);
+        assertNotNull(user);
+        assertNotNull(channel);
+        assertTrue(user.getListeningChannels().contains(10));
+        assertEquals(1, channel.getListeners().size());
+
+        // Channel 10 removed
+        Mumble.ChannelRemove.Builder cr = Mumble.ChannelRemove.newBuilder();
+        cr.setChannelId(10);
+        handler.messageChannelRemove(cr.build());
+
+        assertNull(handler.getChannel(10));
+        assertFalse(user.getListeningChannels().contains(10));
+        assertEquals(0, channel.getListeners().size());
+    }
 }

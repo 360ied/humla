@@ -43,4 +43,9 @@ public interface IChannel {
     List<? extends IChannel> getLinks();
 
     int getPermissions();
+
+    boolean isEnterRestricted();
+
+    boolean canEnter();
 }
+

@@ -47,6 +47,8 @@ public class User implements IUser, Comparable<User> {
     // Local state
     private boolean mLocalMuted;
     private boolean mLocalIgnored;
+    private java.util.List<Integer> mListeningChannels = new java.util.ArrayList<Integer>();
+
 
     /** The number of samples normally available from the user. */
     private float mAverageAvailable;
@@ -244,6 +246,22 @@ public class User implements IUser, Comparable<User> {
     public void setAverageAvailable(float averageAvailable) {
         mAverageAvailable = averageAvailable;
     }
+
+    @Override
+    public java.util.List<Integer> getListeningChannels() {
+        return java.util.Collections.unmodifiableList(mListeningChannels);
+    }
+
+    public void addListeningChannel(int channelId) {
+        if (!mListeningChannels.contains(channelId)) {
+            mListeningChannels.add(channelId);
+        }
+    }
+
+    public void removeListeningChannel(int channelId) {
+        mListeningChannels.remove(Integer.valueOf(channelId));
+    }
+
 
     @Override
     public boolean equals(Object o) {

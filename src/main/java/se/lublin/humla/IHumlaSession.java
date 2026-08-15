@@ -215,4 +215,25 @@ public interface IHumlaSession {
      * @return Settings of the current server.
      */
     ServerSettings getServerSettings();
+
+    /**
+     * Returns 64-bit protocol version returned by server.
+     */
+    long getServerVersionV2();
+
+    /**
+     * Joins a channel as a listener.
+     */
+    void joinListeningChannel(int channelId);
+
+    /**
+     * Leaves a channel as a listener.
+     */
+    void leaveListeningChannel(int channelId);
+
+    /**
+     * Sends plugin data transmission message to specified receiver sessions.
+     */
+    void sendPluginData(List<Integer> receiverSessions, byte[] data, String dataId);
 }
+

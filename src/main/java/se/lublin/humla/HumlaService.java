@@ -346,7 +346,8 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
         // Send version information and authenticate.
         final Mumble.Version.Builder version = Mumble.Version.newBuilder();
         version.setRelease(mClientName);
-        version.setVersion(Constants.PROTOCOL_VERSION);
+        version.setVersionV1(Constants.PROTOCOL_VERSION);
+        version.setVersionV2(Constants.PROTOCOL_VERSION_V2);
         version.setOs("Android");
         version.setOsVersion(Build.VERSION.RELEASE);
 
@@ -1201,6 +1202,52 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
             throw new IllegalStateException(e);
         }
     }
+
+    @Override
+    public long getServerVersionV2() {
+        try {
+            return getConnection().getServerVersionV2();
+        } catch (NotSynchronizedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Override
+    public void joinListeningChannel(int channelId) {
+        if (!isSynchronized()) return;
+        Mumble.UserState.Builder usb = Mumble.UserState.newBuilder();
+        usb.setSession(getSessionId());
+        usb.addListeningChannelAdd(channelId);
+        getConnection().sendTCPMessage(usb.build(), HumlaTCPMessageType.UserState);
+    }
+
+    @Override
+    public void leaveListeningChannel(int channelId) {
+        if (!isSynchronized()) return;
+        Mumble.UserState.Builder usb = Mumble.UserState.newBuilder();
+        usb.setSession(getSessionId());
+        usb.addListeningChannelRemove(channelId);
+        getConnection().sendTCPMessage(usb.build(), HumlaTCPMessageType.UserState);
+    }
+
+    @Override
+    public void sendPluginData(List<Integer> receiverSessions, byte[] data, String dataId) {
+        if (!isSynchronized()) return;
+        Mumble.PluginDataTransmission.Builder builder = Mumble.PluginDataTransmission.newBuilder();
+        builder.setSenderSession(getSessionId());
+        if (receiverSessions != null) {
+            builder.addAllReceiverSessions(receiverSessions);
+        }
+        if (data != null) {
+            builder.setData(com.google.protobuf.ByteString.copyFrom(data));
+        }
+        if (dataId != null) {
+            builder.setDataID(dataId);
+        }
+        getConnection().sendTCPMessage(builder.build(), HumlaTCPMessageType.PluginDataTransmission);
+    }
+
+
 
     /**
      * The current connection state of the service.

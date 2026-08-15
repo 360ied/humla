@@ -182,11 +182,18 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
             }
         }
 
+        if(msg.hasIsEnterRestricted())
+            channel.setEnterRestricted(msg.getIsEnterRestricted());
+
+        if(msg.hasCanEnter())
+            channel.setCanEnter(msg.getCanEnter());
+
         if(newChannel)
             mObserver.onChannelAdded(channel);
         else
             mObserver.onChannelStateUpdated(channel);
     }
+
 
     @Override
     public void messageChannelRemove(Mumble.ChannelRemove msg) {
@@ -410,11 +417,24 @@ public class ModelHandler extends HumlaTCPMessageListener.Stub {
             user.setCommentHash(null);
         }
 
+        if(msg.getListeningChannelAddCount() > 0) {
+            for(int chId : msg.getListeningChannelAddList()) {
+                user.addListeningChannel(chId);
+            }
+        }
+
+        if(msg.getListeningChannelRemoveCount() > 0) {
+            for(int chId : msg.getListeningChannelRemoveList()) {
+                user.removeListeningChannel(chId);
+            }
+        }
+
         if (newUser)
             mObserver.onUserConnected(user);
         else
             mObserver.onUserStateUpdated(user);
     }
+
 
     @Override
     public void messageUserRemove(Mumble.UserRemove msg) {

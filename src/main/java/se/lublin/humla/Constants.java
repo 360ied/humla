@@ -22,14 +22,20 @@ package se.lublin.humla;
  */
 public class Constants {
     public static final int PROTOCOL_MAJOR = 1;
-    public static final int PROTOCOL_MINOR = 2;
-    public static final int PROTOCOL_PATCH = 5;
+    public static final int PROTOCOL_MINOR = 5;
+    public static final int PROTOCOL_PATCH = 0;
 
     public static final int TRANSMIT_VOICE_ACTIVITY = 0;
     public static final int TRANSMIT_PUSH_TO_TALK = 1;
     public static final int TRANSMIT_CONTINUOUS = 2;
 
     public static final int PROTOCOL_VERSION = (PROTOCOL_MAJOR << 16) | (PROTOCOL_MINOR << 8) | PROTOCOL_PATCH;
+    public static final long PROTOCOL_VERSION_V2 = encodeVersionV2(PROTOCOL_MAJOR, PROTOCOL_MINOR, PROTOCOL_PATCH);
     public static final String PROTOCOL_STRING = PROTOCOL_MAJOR+ "." +PROTOCOL_MINOR+"."+PROTOCOL_PATCH;
     public static final int DEFAULT_PORT = 64738;
+
+    public static long encodeVersionV2(int major, int minor, int patch) {
+        return ((long) major << 48) | ((long) minor << 32) | ((long) patch << 16);
+    }
 }
+

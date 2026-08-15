@@ -62,4 +62,7 @@ public interface IUser {
     void setLocalIgnored(boolean ignored);
 
     TalkState getTalkState();
+
+    java.util.List<Integer> getListeningChannels();
 }
+

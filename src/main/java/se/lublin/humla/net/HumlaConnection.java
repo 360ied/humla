@@ -111,6 +111,7 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
     private String mHost;
     private int mPort;
     private int mServerVersion;
+    private long mServerVersionV2;
     private String mServerRelease;
     private String mServerOSName;
     private String mServerOSVersion;
@@ -211,7 +212,8 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
 
         @Override
         public void messageVersion(Mumble.Version msg) {
-            mServerVersion = msg.getVersion();
+            mServerVersion = msg.hasVersionV1() ? msg.getVersionV1() : (msg.hasVersionV2() ? (int)(msg.getVersionV2() >> 16) : 0);
+            mServerVersionV2 = msg.hasVersionV2() ? msg.getVersionV2() : (msg.hasVersionV1() ? (long) msg.getVersionV1() : 0);
             mServerRelease = msg.getRelease();
             mServerOSName = msg.getOs();
             mServerOSVersion = msg.getOsVersion();
@@ -409,6 +411,12 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
         if (!isSynchronized())
             throw new NotSynchronizedException();
         return mServerVersion;
+    }
+
+    public long getServerVersionV2() throws NotSynchronizedException {
+        if (!isSynchronized())
+            throw new NotSynchronizedException();
+        return mServerVersionV2;
     }
 
     public String getServerRelease() throws NotSynchronizedException {
@@ -761,6 +769,8 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
                 return Mumble.RequestBlob.parseFrom(data);
             case SuggestConfig:
                 return Mumble.SuggestConfig.parseFrom(data);
+            case PluginDataTransmission:
+                return Mumble.PluginDataTransmission.parseFrom(data);
             default:
                 throw new InvalidProtocolBufferException("Unknown TCP data passed.");
         }
@@ -856,6 +866,9 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
                 break;
             case VoiceTarget:
                 handler.messageVoiceTarget((Mumble.VoiceTarget) msg);
+                break;
+            case PluginDataTransmission:
+                handler.messagePluginDataTransmission((Mumble.PluginDataTransmission) msg);
                 break;
         }
     }

@@ -162,6 +162,12 @@ public class HumlaNetworkListener implements HumlaTCPMessageListener, HumlaUDPMe
     }
 
     @Override
+    public void messagePluginDataTransmission(Mumble.PluginDataTransmission msg) {
+
+    }
+
+
+    @Override
     public void messageUDPPing(byte[] data) {
 
     }

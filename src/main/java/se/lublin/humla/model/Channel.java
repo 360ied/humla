@@ -34,6 +34,8 @@ public final class Channel implements IChannel, Comparable<Channel> {
     private List<User> mUsers;
     private List<Channel> mLinks;
     private int mPermissions;
+    private boolean mIsEnterRestricted;
+    private boolean mCanEnter = true;
 
     public Channel() {
         mSubchannels = new ArrayList<Channel>();
@@ -201,6 +203,25 @@ public final class Channel implements IChannel, Comparable<Channel> {
     public void setPermissions(int permissions) {
         mPermissions = permissions;
     }
+
+    @Override
+    public boolean isEnterRestricted() {
+        return mIsEnterRestricted;
+    }
+
+    public void setEnterRestricted(boolean isEnterRestricted) {
+        mIsEnterRestricted = isEnterRestricted;
+    }
+
+    @Override
+    public boolean canEnter() {
+        return mCanEnter;
+    }
+
+    public void setCanEnter(boolean canEnter) {
+        mCanEnter = canEnter;
+    }
+
 
     @Override
     public boolean equals(Object o) {

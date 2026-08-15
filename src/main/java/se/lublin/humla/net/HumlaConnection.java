@@ -117,7 +117,7 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
     private String mServerOSName;
     private String mServerOSVersion;
     private int mMaxBandwidth;
-    private HumlaUDPMessageType mCodec;
+    private HumlaUDPMessageType mCodec = HumlaUDPMessageType.UDPVoiceOpus;
 
     // Session
     private int mSession;

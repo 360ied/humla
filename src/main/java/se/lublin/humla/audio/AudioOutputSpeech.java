@@ -251,7 +251,10 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                                     mHasTerminator = (header & (1 << 13)) > 0;
 
                                     if (size > 0 && size <= pb.left()) {
-                                        ByteBuffer audioData = pb.bufferBlock(size);
+                                        byte[] payload = pb.dataBlock(size);
+                                        ByteBuffer audioData = ByteBuffer.allocateDirect(size);
+                                        audioData.put(payload);
+                                        audioData.rewind();
                                         mFrames.add(audioData);
                                     }
                                 }
@@ -261,7 +264,11 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                                     header = pb.next();
                                     int size = header & 0x7f;
                                     if (header > 0 && size <= pb.left()) {
-                                        mFrames.add(pb.bufferBlock(size));
+                                        byte[] payload = pb.dataBlock(size);
+                                        ByteBuffer audioData = ByteBuffer.allocateDirect(size);
+                                        audioData.put(payload);
+                                        audioData.rewind();
+                                        mFrames.add(audioData);
                                     } else {
                                         mHasTerminator = true;
                                     }
@@ -293,7 +300,7 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                     if(!mFrames.isEmpty()) {
                         ByteBuffer data = mFrames.poll();
 
-                        decodedSamples = mDecoder.decodeFloat(data, data.limit(), mOut, mAudioBufferSize);
+                        decodedSamples = mDecoder.decodeFloat(data, data.capacity(), mOut, mAudioBufferSize);
 
                         if(mFrames.isEmpty())
                             synchronized (mJitterLock) {

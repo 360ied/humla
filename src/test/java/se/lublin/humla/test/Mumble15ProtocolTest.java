@@ -36,6 +36,15 @@ public class Mumble15ProtocolTest extends TestCase {
         assertEquals(0, (int)((versionV2 >> 16) & 0xFFFF));
     }
 
+    public void testVersionV2ToLegacyConversion() {
+        long versionV2 = Constants.encodeVersionV2(1, 5, 0);
+        int major = (int) ((versionV2 >> 48) & 0xFFFF);
+        int minor = (int) ((versionV2 >> 32) & 0xFFFF);
+        int patch = (int) ((versionV2 >> 16) & 0xFFFF);
+        int legacyVersion = (major << 16) | (minor << 8) | patch;
+        assertEquals(Constants.PROTOCOL_VERSION, legacyVersion);
+    }
+
     public void testListeningChannels() {
         User user = new User(1, "TestUser");
         user.addListeningChannel(10);

@@ -160,6 +160,7 @@ public class HumlaConnection implements HumlaTCP.TCPConnectionListener, HumlaUDP
 
         @Override
         public void messageCodecVersion(Mumble.CodecVersion msg) {
+            Log.i("MUM_AUDIO", "IN messageCodecVersion: hasOpus=" + msg.hasOpus() + ", opus=" + msg.getOpus() + ", preferAlpha=" + msg.getPreferAlpha() + ", alpha=" + msg.getAlpha() + ", beta=" + msg.getBeta());
             if(msg.hasOpus() && msg.getOpus())
                 mCodec = HumlaUDPMessageType.UDPVoiceOpus;
             else if(msg.hasBeta() && !msg.getPreferAlpha())

@@ -165,12 +165,14 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                 ByteBuffer directBuffer = ByteBuffer.allocateDirect(size);
                 directBuffer.put(pb.bufferBlock(size));
                 directBuffer.rewind();
-                Speex.JitterBufferPacket packet = new Speex.JitterBufferPacket(directBuffer, size, mCurrentTimestamp, samples, 0, flags);
-                mCurrentTimestamp += samples;
+                int relativeSeq = seq - mStartSeq;
+                if (relativeSeq < 0) relativeSeq = 0;
+                int timestamp = AudioHandler.FRAME_SIZE * relativeSeq;
+                Speex.JitterBufferPacket packet = new Speex.JitterBufferPacket(directBuffer, size, timestamp, samples, 0, flags);
                 synchronized (mJitterLock) {
                     mJitterBuffer.put(packet);
                 }
-                Log.i("MUM_AUDIO", "addFrameToBuffer session=" + mUser.getSession() + ", codec=" + mCodec + ", seq=" + seq + ", ts=" + (mCurrentTimestamp - samples) + ", samples=" + samples);
+                Log.i("MUM_AUDIO", "addFrameToBuffer session=" + mUser.getSession() + ", codec=" + mCodec + ", seq=" + seq + ", ts=" + timestamp + ", samples=" + samples);
             } catch (Exception e) {
                 Log.e("MUM_AUDIO", "Exception in addFrameToBuffer", e);
             }

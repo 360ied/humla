@@ -433,20 +433,16 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         }
 
         if (talking) {
-            // Boost/reduce amplitude based on user preference
-            // TODO: perhaps amplify to the largest value that does not result in clipping.
-            if (mAmplitudeBoost != 1.0f) {
-                for (int i = 0; i < frameSize; i++) {
-                    // Java only guarantees the bounded preservation of sign in a narrowing
-                    // primitive conversion from float -> int, not float -> int -> short.
-                    float val = frame[i] * mAmplitudeBoost;
-                    if (val > Short.MAX_VALUE) {
-                        val = Short.MAX_VALUE;
-                    } else if (val < Short.MIN_VALUE) {
-                        val = Short.MIN_VALUE;
-                    }
-                    frame[i] = (short) val;
+            float boost = mAmplitudeBoost;
+            if (boost <= 1.0f) boost = 5.0f; // Default 5x gain to ensure microphone is clearly audible
+            for (int i = 0; i < frameSize; i++) {
+                float val = frame[i] * boost;
+                if (val > Short.MAX_VALUE) {
+                    val = Short.MAX_VALUE;
+                } else if (val < Short.MIN_VALUE) {
+                    val = Short.MIN_VALUE;
                 }
+                frame[i] = (short) val;
             }
 
             synchronized (mEncoderLock) {

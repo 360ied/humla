@@ -258,7 +258,8 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             user = new User(session, "User " + session);
         }
 
-        HumlaUDPMessageType codec = messageType;
+        // Modern Mumble servers and clients use Opus.
+        HumlaUDPMessageType codec = HumlaUDPMessageType.UDPVoiceOpus;
 
         Log.i("MUM_AUDIO", "queueVoiceData session=" + session + ", seq=" + seq + ", codec=" + codec + ", user=" + user.getName() + ", left=" + pds.left());
 

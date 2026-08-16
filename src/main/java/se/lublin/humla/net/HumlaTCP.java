@@ -120,12 +120,16 @@ public class HumlaTCP extends HumlaNetworkThread {
 
                 final HumlaTCPMessageType tcpMessageType = HumlaTCPMessageType.values()[messageType];
                 if (mListener != null) {
-                    executeOnMainThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            mListener.onTCPMessageReceived(tcpMessageType, messageLength, data);
-                        }
-                    });
+                    if (tcpMessageType == HumlaTCPMessageType.UDPTunnel) {
+                        mListener.onTCPMessageReceived(tcpMessageType, messageLength, data);
+                    } else {
+                        executeOnMainThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                mListener.onTCPMessageReceived(tcpMessageType, messageLength, data);
+                            }
+                        });
+                    }
                 }
             }
         } catch (SocketException e) {
@@ -181,6 +185,7 @@ public class HumlaTCP extends HumlaNetworkThread {
                     mDataOutput.writeShort(messageType.ordinal());
                     mDataOutput.writeInt(message.getSerializedSize());
                     message.writeTo(mDataOutput);
+                    mDataOutput.flush();
                 } catch (IOException e) {
                     e.printStackTrace();
                     // TODO handle
@@ -204,6 +209,7 @@ public class HumlaTCP extends HumlaNetworkThread {
                     mDataOutput.writeShort(messageType.ordinal());
                     mDataOutput.writeInt(length);
                     mDataOutput.write(message, 0, length);
+                    mDataOutput.flush();
                 } catch (IOException e) {
                     e.printStackTrace();
                 }

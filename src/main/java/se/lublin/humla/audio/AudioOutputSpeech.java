@@ -113,10 +113,40 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
         mJitterBuffer.control(Speex.JitterBuffer.JITTER_BUFFER_SET_MARGIN, margin);
     }
 
-    public void addFrameToBuffer(PacketBuffer pb, byte flags, int seq) {
-        if(pb.capacity() < 2)
-            return;
+    public void addOpusFrame(byte[] opusData, byte flags, int seq, boolean isTerminator) {
+        if (opusData == null || opusData.length == 0) return;
+        synchronized (mJitterLock) {
+            try {
+                if (mStartSeq == -1 || seq < mLastSeq - 100) {
+                    mStartSeq = seq;
+                    mJitterBuffer.reset();
+                    mMissCount = 0;
+                }
+                mLastSeq = seq;
 
+                int frames = Opus.opus_packet_get_nb_frames(opusData, opusData.length);
+                int samplesPerFrame = Opus.opus_packet_get_samples_per_frame(opusData, AudioHandler.SAMPLE_RATE);
+                int samples = frames * samplesPerFrame;
+                if (samples <= 0) samples = AudioHandler.FRAME_SIZE * 2;
+
+                ByteBuffer directBuffer = ByteBuffer.allocateDirect(opusData.length);
+                directBuffer.put(opusData);
+                directBuffer.rewind();
+
+                int relativeSeq = seq - mStartSeq;
+                if (relativeSeq < 0) relativeSeq = 0;
+                int timestamp = AudioHandler.FRAME_SIZE * relativeSeq;
+
+                Speex.JitterBufferPacket packet = new Speex.JitterBufferPacket(directBuffer, opusData.length, timestamp, samples, 0, flags);
+                mJitterBuffer.put(packet);
+                Log.i("MUM_AUDIO", "addOpusFrame session=" + mUser.getSession() + ", seq=" + seq + ", ts=" + timestamp + ", samples=" + samples + ", len=" + opusData.length);
+            } catch (Exception e) {
+                Log.e("MUM_AUDIO", "Exception in addOpusFrame", e);
+            }
+        }
+    }
+
+    public void addFrameToBuffer(PacketBuffer pb, byte flags, int seq) {
         synchronized (mJitterLock) {
             try {
                 if (mStartSeq == -1 || seq < mLastSeq) {
@@ -239,29 +269,21 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
 
                     if(result == Speex.JitterBuffer.JITTER_BUFFER_OK) {
                         packet.limit(jbp.getLength());
-                        PacketBuffer pb = new PacketBuffer(packet);
-
                         mMissCount = 0;
                         ucFlags = jbp.getUserData();
-
                         mHasTerminator = false;
-                        try {
-                            if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
-                                if (pb.left() > 0) {
-                                    long header = pb.readLong();
-                                    int size = (int) (header & ((1 << 13) - 1));
-                                    mHasTerminator = (header & (1 << 13)) > 0;
 
-                                    if (size > 0 && size <= pb.left()) {
-                                        byte[] payload = pb.dataBlock(size);
-                                        Log.i("MUM_AUDIO", "Opus payload bytes: " + java.util.Arrays.toString(payload));
-                                        ByteBuffer audioData = ByteBuffer.allocateDirect(size);
-                                        audioData.put(payload);
-                                        audioData.rewind();
-                                        mFrames.add(audioData);
-                                    }
-                                }
-                            } else {
+                        if (mCodec == HumlaUDPMessageType.UDPVoiceOpus) {
+                            byte[] payload = new byte[jbp.getLength()];
+                            packet.get(payload);
+                            Log.i("MUM_AUDIO", "Opus decoding payload: len=" + payload.length + ", firstByte=" + payload[0]);
+                            ByteBuffer audioData = ByteBuffer.allocateDirect(payload.length);
+                            audioData.put(payload);
+                            audioData.rewind();
+                            mFrames.add(audioData);
+                        } else {
+                            PacketBuffer pb = new PacketBuffer(packet);
+                            try {
                                 int header;
                                 do {
                                     header = pb.next();
@@ -276,11 +298,9 @@ public class AudioOutputSpeech implements Callable<AudioOutputSpeech.Result> {
                                         mHasTerminator = true;
                                     }
                                 } while ((header & 0x80) > 0 && pb.left() > 0);
+                            } catch (BufferOverflowException | BufferUnderflowException e) {
+                                e.printStackTrace();
                             }
-                        } catch (BufferOverflowException e) {
-                            e.printStackTrace();
-                        } catch (BufferUnderflowException e) {
-                            e.printStackTrace();
                         }
 
                         if(availPackets >= mUser.getAverageAvailable())

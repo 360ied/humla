@@ -42,6 +42,7 @@ import se.lublin.humla.model.TalkState;
 import se.lublin.humla.model.User;
 import se.lublin.humla.net.HumlaUDPMessageType;
 import se.lublin.humla.net.PacketBuffer;
+import se.lublin.humla.protobuf.MumbleUDP;
 import se.lublin.humla.protocol.AudioHandler;
 
 /**
@@ -247,6 +248,48 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             return;
         }
 
+        if (data[0] == 0) {
+            // Mumble 1.4+ Protobuf UDP Audio Packet
+            try {
+                MumbleUDP.Audio audio = MumbleUDP.Audio.parseFrom(
+                        com.google.protobuf.ByteString.copyFrom(data, 1, data.length - 1));
+                int session = audio.getSenderSession();
+                int seq = (int) audio.getFrameNumber();
+                byte[] payload = audio.getOpusData().toByteArray();
+                boolean isTerminator = audio.getIsTerminator();
+
+                User user = mListener.getUser(session);
+                if (user == null) {
+                    user = new User(session, "User " + session);
+                }
+
+                if (!user.isLocalMuted() && payload.length > 0) {
+                    mPacketLock.lock();
+                    AudioOutputSpeech aop = mAudioOutputs.get(session);
+                    if (aop == null) {
+                        try {
+                            aop = new AudioOutputSpeech(user, HumlaUDPMessageType.UDPVoiceOpus, mBufferSize, this);
+                            mAudioOutputs.put(session, aop);
+                        } catch (NativeAudioException e) {
+                            Log.e("MUM_AUDIO", "Failed to create audio user", e);
+                            mPacketLock.unlock();
+                            return;
+                        }
+                        Log.i("MUM_AUDIO", "Created audio user " + user.getName() + " with Protobuf Opus");
+                    }
+                    mPacketLock.unlock();
+
+                    aop.addOpusFrame(payload, (byte) audio.getContext(), seq, isTerminator);
+                    synchronized (mInactiveLock) {
+                        mInactiveLock.notify();
+                    }
+                }
+                return;
+            } catch (Exception e) {
+                Log.w("MUM_AUDIO", "Failed to parse protobuf audio", e);
+            }
+        }
+
         byte msgFlags = (byte) (data[0] & 0x1f);
         PacketBuffer pds = new PacketBuffer(data, data.length);
         pds.skip(1);
@@ -258,8 +301,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             user = new User(session, "User " + session);
         }
 
-        // Modern Mumble servers and clients use Opus.
-        HumlaUDPMessageType codec = HumlaUDPMessageType.UDPVoiceOpus;
+        HumlaUDPMessageType codec = messageType;
 
         Log.i("MUM_AUDIO", "queueVoiceData session=" + session + ", seq=" + seq + ", codec=" + codec + ", user=" + user.getName() + ", left=" + pds.left());
 

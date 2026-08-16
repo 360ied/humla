@@ -40,6 +40,7 @@ import se.lublin.humla.net.HumlaConnection;
 import se.lublin.humla.net.HumlaUDPMessageType;
 import se.lublin.humla.net.PacketBuffer;
 import se.lublin.humla.protobuf.Mumble;
+import se.lublin.humla.protobuf.MumbleUDP;
 import se.lublin.humla.util.HumlaLogger;
 import se.lublin.humla.util.HumlaNetworkListener;
 
@@ -484,6 +485,29 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
     private void sendEncodedAudio() {
         int frames = mEncoder.getBufferedFrames();
 
+        if (mEncoder instanceof OpusEncoder) {
+            OpusEncoder opusEncoder = (OpusEncoder) mEncoder;
+            boolean terminated = opusEncoder.isTerminated();
+            byte[] rawOpus = opusEncoder.getEncodedBytes();
+
+            MumbleUDP.Audio.Builder audio = MumbleUDP.Audio.newBuilder();
+            audio.setTarget(mTargetId & 0x1F);
+            audio.setFrameNumber(mFrameCounter - frames);
+            audio.setOpusData(com.google.protobuf.ByteString.copyFrom(rawOpus));
+            if (terminated) {
+                audio.setIsTerminator(true);
+            }
+
+            byte[] protoBytes = audio.build().toByteArray();
+            byte[] packet = new byte[1 + protoBytes.length];
+            packet[0] = 0; // UDPMessageType::Audio (0)
+            System.arraycopy(protoBytes, 0, packet, 1, protoBytes.length);
+
+            Log.i("MUM_AUDIO", "OUT sendEncodedAudio Protobuf: len=" + packet.length + ", seq=" + (mFrameCounter - frames) + ", term=" + terminated + ", rawOpusLen=" + rawOpus.length);
+            mEncodeListener.onAudioEncoded(packet, packet.length);
+            return;
+        }
+
         int flags = 0;
         flags |= mCodec.ordinal() << 5;
         flags |= mTargetId & 0x1F;
@@ -499,7 +523,6 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         ds.rewind();
 
         byte[] packet = ds.dataBlock(length);
-        Log.i("MUM_AUDIO", "OUT sendEncodedAudio: len=" + length + ", codec=" + mCodec + ", target=" + mTargetId + ", first16=" + java.util.Arrays.toString(java.util.Arrays.copyOf(packet, Math.min(16, length))));
         mEncodeListener.onAudioEncoded(packet, length);
     }
 

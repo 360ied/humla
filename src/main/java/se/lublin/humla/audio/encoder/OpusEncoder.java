@@ -133,6 +133,22 @@ public class OpusEncoder implements IEncoder {
         }
     }
 
+    public byte[] getEncodedBytes() throws BufferUnderflowException {
+        if (!isReady()) {
+            throw new BufferUnderflowException();
+        }
+        byte[] result = new byte[mEncodedLength];
+        System.arraycopy(mBuffer, 0, result, 0, mEncodedLength);
+        mBufferedFrames = 0;
+        mEncodedLength = 0;
+        mTerminated = false;
+        return result;
+    }
+
+    public boolean isTerminated() {
+        return mTerminated;
+    }
+
     public int getBitrate() {
         IntPointer ptr = new IntPointer(1);
         Opus.opus_encoder_ctl(mState, Opus.OPUS_GET_BITRATE_REQUEST, ptr);
